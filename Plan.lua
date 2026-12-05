@@ -90,20 +90,27 @@ local function count(ctx, why)
 	ctx.skipped[why] = (ctx.skipped[why] or 0) + 1
 end
 
--- Adds o (name, link, search, price, vendor, listed) as an option when Pawn
--- rates it above what it would replace. Its net cost is what it costs once
--- it's sold back to a vendor.
-local function offer(ctx, o, loc, beat, level)
-	local item = PawnGetItemData(o.link)
+-- How much Pawn rates link above beat, what it would replace, or nil when
+-- that's no upgrade. Most items aren't, so this runs before their option
+-- is built.
+local function upgrade(ctx, link, beat)
+	local item = PawnGetItemData(link)
 	if not item then
-		return count(ctx, "unread")
+		count(ctx, "unread")
+		return nil
 	end
 	local gain = score(item, ctx.scale) - beat
 	-- Pawn ignores anything less than half a percent better.
-	if not PawnIsArmorBestTypeForPlayer(item) or gain <= 0
-			or gain <= beat * 0.005 then
-		return
+	if PawnIsArmorBestTypeForPlayer(item) and gain > 0
+			and gain > beat * 0.005 then
+		return gain
 	end
+end
+
+-- Adds o (name, link, search, price, vendor, listed) as an option worth
+-- gain over beat. Its net cost is what it costs once it's sold back to a
+-- vendor.
+local function offer(ctx, o, loc, level, gain, beat)
 	o.gain, o.beat, o.level, o.group = gain, beat, level, ns.GROUPS[loc]
 	o.net = o.price - o.vendor
 	ctx.groups[o.group] = ctx.groups[o.group] or {}
@@ -128,11 +135,14 @@ local function offerVariants(ctx, id, loc, beat, level, vendor)
 	ctx.suffixRead = math.min(ctx.suffixRead or read, read)
 	local base = C_Item.GetItemInfo(id)
 	for _, v in ipairs(variants) do
-		offer(ctx, {
-			name = v.link:match("%[(.-)%]") or base, link = v.link,
-			search = base, price = v.price, vendor = vendor,
-			listed = v.count,
-		}, loc, beat, level)
+		local gain = upgrade(ctx, v.link, beat)
+		if gain then
+			offer(ctx, {
+				name = v.link:match("%[(.-)%]") or base, link = v.link,
+				search = base, price = v.price, vendor = vendor,
+				listed = v.count,
+			}, loc, level, gain, beat)
+		end
 	end
 end
 
@@ -155,12 +165,13 @@ local function consider(ctx, id)
 		return offerVariants(ctx, id, loc, beat, level, sell or 0)
 	end
 	local price = Auctionator.API.v1.GetAuctionPriceByItemID(ns.ADDON, id)
-	if price then
+	local gain = price and upgrade(ctx, link, beat)
+	if gain then
 		offer(ctx, {
 			name = name, link = link, search = '"' .. name .. '"',
 			price = price, vendor = sell or 0,
 			listed = ns.listed(ctx.db, id),
-		}, loc, beat, level)
+		}, loc, level, gain, beat)
 	end
 end
 
