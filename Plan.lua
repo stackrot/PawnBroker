@@ -196,40 +196,53 @@ local function frontier(options)
 end
 
 -- The best gain within capacity c, adding at most one of the options.
-local function bestWith(best, options, c, unit)
+-- They come cheapest first, so the first that doesn't fit ends the search.
+local function bestWith(best, options, weights, c)
 	local gain, pick = best[c], 0
 	for i, o in ipairs(options) do
-		local w = math.ceil(o.cost / unit)
-		if w <= c and best[c - w] + o.gain > gain then
+		local w = weights[i]
+		if w > c then
+			break
+		end
+		if best[c - w] + o.gain > gain then
 			gain, pick = best[c - w] + o.gain, i
 		end
 	end
 	return gain, pick
 end
 
+-- Each option's cost in buckets, rounded up so a plan never goes over.
+local function weigh(options, unit)
+	local weights = {}
+	for i, o in ipairs(options) do
+		weights[i] = math.ceil(o.cost / unit)
+	end
+	return weights
+end
+
 -- Multiple-choice knapsack: at most one option per group, total cost
--- within budget, total gain as high as possible. Costs round up to the
--- bucket size, so a plan never goes over.
+-- within budget, total gain as high as possible.
 local function knapsack(groups, budget)
 	local unit = math.max(1, math.ceil(budget / BUCKETS))
 	local cap = math.floor(budget / unit)
-	local best, picks = {}, {}
+	local best, picks, weights = {}, {}, {}
 	for c = 0, cap do
 		best[c] = 0
 	end
 	for g, options in ipairs(groups) do
+		local w = weigh(options, unit)
 		local nextBest, pick = {}, {}
 		for c = 0, cap do
-			nextBest[c], pick[c] = bestWith(best, options, c, unit)
+			nextBest[c], pick[c] = bestWith(best, options, w, c)
 		end
-		best, picks[g] = nextBest, pick
+		best, picks[g], weights[g] = nextBest, pick, w
 	end
 	local chosen, c = {}, cap
 	for g = #groups, 1, -1 do
-		local o = groups[g][picks[g][c]]
-		if o then
-			chosen[#chosen + 1] = o
-			c = c - math.ceil(o.cost / unit)
+		local i = picks[g][c]
+		if i > 0 then
+			chosen[#chosen + 1] = groups[g][i]
+			c = c - weights[g][i]
 		end
 	end
 	return chosen
