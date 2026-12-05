@@ -20,7 +20,8 @@ local SLOTS = {
 	Back = { 15 }, Ranged = { 18 },
 }
 
-local NOTHING = "Nothing in the scan beats your gear within budget."
+-- The plan's title when it buys nothing, in the window and the report.
+ns.NOTHING = "Nothing in the scan beats your gear within budget."
 
 local busy = false
 local last	-- the last full run's context, inputs and time
@@ -401,7 +402,7 @@ end
 local function plainLines(r)
 	local out = { r.header }
 	if #r.chosen == 0 then
-		out[#out + 1] = NOTHING
+		out[#out + 1] = ns.NOTHING
 	else
 		out[#out + 1] = ns.buyLine(r, ns.money) .. ":"
 	end

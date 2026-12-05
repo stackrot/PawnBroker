@@ -186,7 +186,7 @@ local function render(plan)
 		fill(row(n), ...)
 	end
 	if #plan.chosen == 0 then
-		add(fillTitle, "Nothing in the scan beats your gear within budget.", GREY)
+		add(fillTitle, ns.NOTHING, GREY)
 	else
 		add(fillTitle, ns.buyLine(plan, ns.coins), GOLD)
 	end
