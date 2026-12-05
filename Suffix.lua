@@ -186,6 +186,10 @@ local function stop(s, why)
 	end
 	scan = nil
 	changed()
+	-- Until begin() the scan is still picking its items.
+	if not s.startedAt then
+		return ns.status(string.format("Suffix scan stopped while preparing (%s).", why))
+	end
 	ns.status(string.format("Suffix scan stopped at %d/%d (%s). /pb scan picks up where it left off.", s.i - 1, #s.ids, why))
 end
 
@@ -482,12 +486,17 @@ function ns.scan()
 		end
 	end
 	ns.status("preparing the suffix scan...")
-	ns.loadItems(ids, function()
+	-- An error here would otherwise leave the scan running until /pb stop.
+	local ok, err = pcall(ns.loadItems, ids, function()
 		ns.each(ids, pick, function() begin(s) end, function()
 			scan = nil
 			changed()
 		end)
 	end)
+	if not ok then
+		stop(s, "Lua error")
+		geterrorhandler()(err)
+	end
 end
 
 function ns.stopScan()

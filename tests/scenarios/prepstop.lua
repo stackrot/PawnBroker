@@ -1,0 +1,26 @@
+-- Stopping a suffix scan, or an error, while it's still picking its items.
+local errors = {}
+geterrorhandler = function()
+	return function(e) errors[#errors + 1] = tostring(e) end
+end
+fire("AUCTION_HOUSE_SHOW") run()
+pb("scan") pb("stop")
+local text = NS.ui.status.text
+assert(text == "Suffix scan stopped while preparing (cancelled).", text)
+run()
+assert(not NS.scanning(), "the stopped scan began")
+-- Loading item data throws: the scan ends and the error is reported.
+local cached = C_Item.IsItemDataCachedByID
+C_Item.IsItemDataCachedByID = function() return false end
+local item = Item
+Item = { CreateFromItemID = function() error("no item mixin") end }
+pb("scan")
+assert(not NS.scanning(), "scan still marked as running")
+assert(#errors > 0 and errors[1]:find("no item mixin"), "error not reported")
+text = NS.ui.status.text
+assert(text == "Suffix scan stopped while preparing (Lua error).", text)
+-- With loading back, a new scan runs to the end.
+C_Item.IsItemDataCachedByID, Item = cached, item
+pb("scan") run()
+assert(NS.ui.status.text:find("[Ss]uffix scan done"), NS.ui.status.text)
+assert(#errors == 1, errors[#errors])
