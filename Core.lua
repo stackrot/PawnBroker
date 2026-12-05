@@ -312,26 +312,28 @@ local function redLine(i, line)
 	return red(line.rightColor)
 end
 
+-- Returns random, unusable: two values rather than a table, as this runs
+-- for every item a plan scores.
 -- random: the stats come from a suffix, so Auctionator's one price per
 -- item says nothing about any particular version.
 -- unusable: red tooltip text such as a profession requirement or an
 -- untrained weapon. The level line is left to the level filters.
 function ns.verdict(link, quality)
-	local verdict = {}
+	local random, unusable = false, false
 	local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink(link)
 	for i, line in ipairs(tip and tip.lines or {}) do
 		local text = (line.leftText or ""):lower()
 		if line.leftText == ITEM_RANDOM_ENCHANT
 				or text:find("random enchant") then
-			verdict.random = true
+			random = true
 		elseif redLine(i, line) then
-			verdict.unusable = true
+			unusable = true
 		end
 	end
-	if quality == 2 and not verdict.random then
-		verdict.random = bare(link)
+	if quality == 2 and not random then
+		random = bare(link)
 	end
-	return verdict
+	return random, unusable
 end
 
 -- Listings on the newest day of Auctionator's history for the item.

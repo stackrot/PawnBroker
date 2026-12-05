@@ -147,11 +147,11 @@ local function consider(ctx, id)
 	if level > ctx.maxLevel or not beat then
 		return
 	end
-	local verdict = ns.verdict(link, quality)
-	if verdict.unusable then
+	local random, unusable = ns.verdict(link, quality)
+	if unusable then
 		return count(ctx, "unusable")
 	end
-	if verdict.random then
+	if random then
 		return offerVariants(ctx, id, loc, beat, level, sell or 0)
 	end
 	local price = Auctionator.API.v1.GetAuctionPriceByItemID(ns.ADDON, id)

@@ -99,8 +99,8 @@ local function wanted(id, level, now)
 	end
 	-- The armour type was already checked when the items were picked
 	-- (ns.freshItems), so the verdict is all that's left.
-	local verdict = ns.verdict(link, quality)
-	return verdict.random == true and not verdict.unusable
+	local random, unusable = ns.verdict(link, quality)
+	return random and not unusable
 end
 
 -- Cheapest listing of each version, by the name the suffix gives it.
