@@ -68,7 +68,8 @@ luajit tests/run.lua       # every scenario
 luajit tests/run.lua -v    # with chat output
 ```
 
-CI runs them on Ubuntu and Windows for every push and pull request.
+CI runs them on Ubuntu and Windows for every pull request, and for pushes
+to `main` unless they only change docs.
 
 To release, add the version's notes to `CHANGELOG.md` and push a tag such as
 `v0.1.1`. CI runs the tests again, then the BigWigs packager builds the

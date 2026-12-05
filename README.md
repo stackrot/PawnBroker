@@ -122,7 +122,7 @@ luajit tests/run.lua       # all scenarios
 luajit tests/run.lua -v    # with chat output
 ```
 
-CI runs them on Ubuntu and Windows for every push.
+CI runs them on Ubuntu and Windows for every pull request, and for pushes to `main` unless they only change docs.
 Pushing a version tag such as `v0.1.1` runs the tests again, then the [BigWigs packager](https://github.com/BigWigsMods/packager) builds the release from `.pkgmeta` and posts it to GitHub and CurseForge.
 The package leaves out the tests, the docs, this README and CONTRIBUTING.md.
 The 400×400 avatar for addon sites comes from `docs/mockups/logo.html`, and the comment at the top of that file says how to render it.
