@@ -4,6 +4,7 @@ ignore:
   - tests
   - docs
   - README.md
+  - CONTRIBUTING.md
 
 manual-changelog:
   filename: CHANGELOG.md
