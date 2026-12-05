@@ -378,9 +378,7 @@ local function nearLimit(word)
 	if word == "off" then
 		return false
 	end
-	if word:find("^[%dgsc]+$") and word:find("%d[gsc]") then
-		return ns.copper(word)
-	end
+	return ns.copper(word)
 end
 
 -- Fills the controls from a /pb command line, then plans.

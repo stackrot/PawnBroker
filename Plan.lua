@@ -587,8 +587,11 @@ local function run(opts, quick)
 	readGear(ctx, 0, ready)
 end
 
--- "1g50s" as copper.
+-- "1g50s" as copper, or nil when word isn't an amount like that.
 function ns.copper(word)
+	if not (word:find("^[%dgsc]+$") and word:find("%d[gsc]")) then
+		return nil
+	end
 	local g = tonumber(word:match("(%d+)g")) or 0
 	local s = tonumber(word:match("(%d+)s")) or 0
 	local c = tonumber(word:match("(%d+)c")) or 0
@@ -602,14 +605,15 @@ function ns.parse(msg)
 	local opts = { ahead = 0, budget = GetMoney() }
 	for word in msg:lower():gmatch("%S+") do
 		local ahead = word:match("^%+(%d+)$")
+		local copper = ns.copper(word)
 		if ahead then
 			opts.ahead = tonumber(ahead)
 		elseif word == "all" then
 			opts.budget = nil
 		elseif word == "net" then
 			opts.net = true
-		elseif word:find("^[%dgsc]+$") and word:find("%d[gsc]") then
-			opts.budget = ns.copper(word)
+		elseif copper then
+			opts.budget = copper
 		else
 			return nil
 		end
