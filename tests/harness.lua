@@ -150,10 +150,13 @@ C_CurrencyInfo = { GetCoinTextureString = function(c) return "<" .. c .. "c>" en
 function geterrorhandler() return function(e) error("addon error: " .. tostring(e), 0) end end
 function GetInventoryItemLink(_, slot) return EQUIPPED[slot] and EQUIPPED[slot].link end
 C_Item = {
+	-- m.class and m.sub, the item class and subclass, are set by the
+	-- scenarios that need them.
 	GetItemInfoInstant = function(x)
 		local id = idOf(x)
 		local m = MOCK[id]
-		return id, nil, nil, m and m.loc or EQUIP_LOC[id] or "", 1000 + id
+		return id, nil, nil, m and m.loc or EQUIP_LOC[id] or "", 1000 + id,
+			m and m.class, m and m.sub
 	end,
 	GetItemInfo = function(x)
 		local id = idOf(x)

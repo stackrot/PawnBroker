@@ -213,25 +213,34 @@ local ARMOR_STAT = {
 }
 local WEAPON, ARMOR = 2, 4	-- Enum.ItemClass
 
+-- The scale's values, and Pawn's armour rule for each armour type. The
+-- rule only depends on the type and your class and level, so it's asked
+-- once per type rather than once per item.
+local function wearRules(scale)
+	local armour = {}
+	for sub = 1, 4 do
+		armour[sub] = PawnIsArmorBestTypeForPlayer({
+			UnenchantedStats = { [ARMOR_STAT[sub]] = true } })
+	end
+	return { values = PawnCommon.Scales[scale].Values, armour = armour }
+end
+
 -- Whether the class can use the item's type, by the scale's unusable
--- types and Pawn's armour rule, from cached-free item info. This keeps
+-- types and Pawn's armour rule, from cache-free item info. This keeps
 -- items nobody will score out of the slow loading step.
-function ns.wearable(id, scale)
-	local _, _, _, loc, _, class, sub = C_Item.GetItemInfoInstant(id)
+local function wearable(rules, loc, class, sub)
 	local stat = class == WEAPON and WEAPON_STAT[sub]
 		or class == ARMOR and ARMOR_STAT[sub]
 	if not stat then
 		return true
 	end
-	local values = PawnCommon.Scales[scale].Values
-	if (values[stat] or 0) <= PawnIgnoreStatValue then
+	if (rules.values[stat] or 0) <= PawnIgnoreStatValue then
 		return false
 	end
 	if class ~= ARMOR or sub > 4 or loc == "INVTYPE_CLOAK" then
 		return true
 	end
-	local item = { UnenchantedStats = { [stat] = true } }
-	return PawnIsArmorBestTypeForPlayer(item)
+	return rules.armour[sub]
 end
 
 -- Auctionator's price table for this realm, or nil before it loads.
@@ -378,19 +387,25 @@ local function fullScanAge()
 	return day(time()) - day(last)
 end
 
+-- Auctionator's age in days for gear the class can wear, else nil.
+local function gearAge(id, rules)
+	local _, _, _, loc, _, class, sub = C_Item.GetItemInfoInstant(id)
+	if ns.GROUPS[loc] and wearable(rules, loc, class, sub) then
+		return Auctionator.API.v1.GetAuctionAgeByItemID(ns.ADDON, id)
+	end
+end
+
 -- Items the class can wear seen in or since the last full scan, and that
 -- scan's age in days. Without a full scan on record, the newest day.
 function ns.freshItems(db, scale)
-	local api = Auctionator.API.v1
+	local rules = wearRules(scale)
 	local ids, ages, freshest = {}, {}, nil
 	for key in pairs(db) do
 		local id = tonumber(key)
-		local loc = id and select(4, C_Item.GetItemInfoInstant(id))
-		local age = loc and ns.GROUPS[loc] and ns.wearable(id, scale)
-			and api.GetAuctionAgeByItemID(ns.ADDON, id)
+		local age = id and gearAge(id, rules)
 		if age then
 			ids[#ids + 1] = id
-			ages[id] = age
+			ages[#ages + 1] = age
 			freshest = math.min(freshest or age, age)
 		end
 	end
@@ -399,8 +414,8 @@ function ns.freshItems(db, scale)
 	end
 	local cutoff = math.max(fullScanAge() or freshest, freshest)
 	local fresh = {}
-	for _, id in ipairs(ids) do
-		if ages[id] <= cutoff then
+	for i, id in ipairs(ids) do
+		if ages[i] <= cutoff then
 			fresh[#fresh + 1] = id
 		end
 	end
