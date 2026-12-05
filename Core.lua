@@ -425,13 +425,16 @@ function ns.freshItems(db, scale)
 end
 
 -- Calls done once every item is cached, or once nothing has arrived for
--- STALL seconds. progress(loaded, total) reports along the way.
+-- STALL seconds. progress(loaded, total) reports along the way. The
+-- client keeps the callback of a load that never answers until you log
+-- out, so done is let go once called, with the run it belongs to.
 function ns.loadItems(ids, done, progress)
-	local pending, called = 0, false
+	local pending = 0
 	local function once()
-		if not called then
-			called = true
-			done()
+		local finish = done
+		done = nil
+		if finish then
+			finish()
 		end
 	end
 	local cached = C_Item.IsItemDataCachedByID
@@ -451,7 +454,7 @@ function ns.loadItems(ids, done, progress)
 	end
 	local total, last, still = pending, pending, 0
 	local function check()
-		if called then
+		if not done then
 			return
 		end
 		if progress then
