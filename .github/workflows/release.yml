@@ -27,8 +27,10 @@ jobs:
       - uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f # v13.1.0
         with:
           luaVersion: "luajit-2.1"
-      # Never release a build that fails its tests.
+      # Never release a build that fails its tests. Naming bash turns on
+      # pipefail, so a failing run fails the step through tee.
       - name: Tests
+        shell: bash
         run: |
           lua tests/run.lua | tee test.log
           grep -q '^ok ' test.log
