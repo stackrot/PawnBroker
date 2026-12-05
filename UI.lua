@@ -213,13 +213,11 @@ local function render(plan)
 end
 
 local function controls()
-	local ui = settings()
 	local label = text(f, "GameFontNormalSmall")
 	label:SetPoint("TOPLEFT", PAD + 4, -62)
 	label:SetText("Budget")
 	f.budget = input(f, 80, function() f:Plan(nil, true) end)
 	f.budget:SetPoint("LEFT", label, "RIGHT", 10, 0)
-	f.budget:SetText(ui.budget or "")
 	f.budget:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(BUDGET_HELP, 1, 1, 1, 1, true)
@@ -233,11 +231,9 @@ local function controls()
 	f.ahead:SetPoint("LEFT", ahead, "RIGHT", 10, 0)
 	f.ahead:SetNumeric(true)
 	f.ahead:SetMaxLetters(2)
-	f.ahead:SetText(ui.ahead or "")
 	f.net = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
 	f.net:SetSize(24, 24)
 	f.net:SetPoint("LEFT", f.ahead, "RIGHT", 10, 0)
-	f.net:SetChecked(ui.net == true)
 	f.net:SetScript("OnClick", function() f:Plan(nil, true) end)
 	f.net:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -258,6 +254,15 @@ local function controls()
 		end
 	end)
 	f.scanButton:SetPoint("TOPRIGHT", -PAD - 4, -58)
+end
+
+-- The game hands over PawnBrokerDB only after the files have loaded, so
+-- the controls take their last values at login.
+local function restore()
+	local ui = settings()
+	f.budget:SetText(ui.budget or "")
+	f.ahead:SetText(ui.ahead or "")
+	f.net:SetChecked(ui.net == true)
 end
 
 local function columns(top)
@@ -330,6 +335,8 @@ local function window()
 	columns(-92)
 	listArea(-108, 96)
 	footer()
+	f:RegisterEvent("PLAYER_LOGIN")
+	f:SetScript("OnEvent", restore)
 	f:Hide()
 end
 
