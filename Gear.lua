@@ -36,19 +36,29 @@ local function slotScore(slot, scale)
 	return 0
 end
 
+-- Whether to hold a one-hander in each hand. Pawn's scales for tanks rule
+-- out off-hand weapons but not shields; its rogue ones rule out both.
+local function dualWields(scale)
+	local values = PawnCommon.Scales[scale].Values
+	local function ignored(stat)
+		return (values[stat] or 0) <= PawnIgnoreStatValue
+	end
+	return CanDualWield() and (ignored("IsShield") or not ignored("IsOffHand"))
+end
+
 -- Which hands an item of this equip location can go in.
-function ns.hands(loc)
+function ns.hands(base, loc)
 	return {
 		main = loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONMAINHAND",
-		off = ns.OFF_HAND[loc]
-			or (loc == "INVTYPE_WEAPON" and CanDualWield()) or false,
+		off = ns.OFF_HAND[loc] or (loc == "INVTYPE_WEAPON" and base.dual)
+			or false,
 		two = loc == "INVTYPE_2HWEAPON",
 	}
 end
 
 -- The same for what's in your hands, which goes where it already is.
-local function wornHands(slot, link)
-	local hold = ns.hands(select(4, C_Item.GetItemInfoInstant(link)))
+local function wornHands(base, slot, link)
+	local hold = ns.hands(base, (select(4, C_Item.GetItemInfoInstant(link))))
 	if slot == OFF then
 		hold.off = true
 	elseif not hold.two then
@@ -70,13 +80,14 @@ end
 -- The gear you wear. A slot Pawn can't read counts as empty and its item
 -- goes in unread. ids holds the item ID of everything you own.
 function ns.readWorn(scale)
-	local base = { unread = {}, owned = {}, ids = {} }
+	local base = { unread = {}, owned = {}, ids = {},
+		dual = dualWields(scale) }
 	for slot, group in pairs(WORN) do
 		local link = GetInventoryItemLink("player", slot)
 		local value = link and slotScore(slot, scale)
 		if value then
 			add(base, group, value, link, false,
-				group == "Weapon" and wornHands(slot, link))
+				group == "Weapon" and wornHands(base, slot, link))
 		elseif link then
 			table.insert(base.unread, link)
 		end
@@ -115,7 +126,7 @@ function ns.addBagged(base, link, scale, maxLevel)
 	if item and PawnIsArmorBestTypeForPlayer(item) then
 		local group = ns.GROUPS[loc]
 		add(base, group, ns.score(item, scale), link, true,
-			group == "Weapon" and ns.hands(loc))
+			group == "Weapon" and ns.hands(base, loc))
 	end
 	return true
 end
@@ -221,7 +232,7 @@ function ns.gain(base, loc, value)
 		local beat = slotValue(base, group, ns.PAIRED[group] and 2 or 1)
 		return value - beat, beat
 	end
-	local held = heldWith(base, ns.hands(loc), value)
+	local held = heldWith(base, ns.hands(base, loc), value)
 	if held then
 		return held - base.held, base.held - (held - value)
 	end
@@ -234,9 +245,9 @@ function ns.couldPair(base, loc, value)
 	if group ~= "Weapon" then
 		return ns.PAIRED[group] and value > slotValue(base, group, 2)
 	end
-	local hold = ns.hands(loc)
+	local hold = ns.hands(base, loc)
 	local main, off = base.main or 0, base.off or 0
-	if CanDualWield() then
+	if base.dual then
 		main, off = math.min(main, off), math.min(main, off)
 	end
 	return (hold.main and value > main or hold.off and value > off) or false

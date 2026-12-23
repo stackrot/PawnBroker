@@ -56,7 +56,7 @@ end
 -- it costs once it's sold back to a vendor.
 local function offer(ctx, o, loc, value, gain, beat)
 	o.value, o.gain, o.beat, o.group = value, gain, beat, ns.GROUPS[loc]
-	o.hold = o.group == "Weapon" and ns.hands(loc) or nil
+	o.hold = o.group == "Weapon" and ns.hands(ctx.base, loc) or nil
 	o.net = o.price - o.vendor
 	ctx.groups[o.group] = ctx.groups[o.group] or {}
 	table.insert(ctx.groups[o.group], o)

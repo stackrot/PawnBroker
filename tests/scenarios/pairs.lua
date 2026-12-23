@@ -49,6 +49,27 @@ assert(#rows == 1 and rows[off] and not rows[off].option.with, title)
 assert(title:find("%+3%.9 Pawn"), title)
 BAGS = {}
 
+-- Two one-handers for a dual wielder. A tank's scale rules out off-hand
+-- weapons but not shields, so it keeps the shield it has instead.
+db[tostring(OFF)] = nil
+local second
+for id, m in pairs(MOCK) do
+	if m.loc == "INVTYPE_WEAPON" and id ~= MAIN then second = second or id end
+end
+local other = sell(second, 5, 400)
+DUAL = true
+rows, title = plan("all")
+assert(#rows == 2 and rows[main] and rows[other], title)
+local values = PawnCommon.Scales[NS.pickScale()].Values
+values.IsOffHand = PawnIgnoreStatValue
+rows, title = plan("all")
+assert(#rows == 0, title)
+values.IsShield = PawnIgnoreStatValue	-- as in Pawn's rogue scales
+rows, title = plan("all")
+assert(#rows == 2, title)
+values.IsOffHand, values.IsShield, DUAL = nil, nil, nil
+db[tostring(second)] = nil
+
 -- Two rings, each shown with its own gain. You wear one worth nothing.
 db[tostring(MAIN)], db[tostring(OFF)] = nil, nil
 local ring, band = sell(RING, 4, 500), sell(BAND, 3, 300)
