@@ -23,9 +23,8 @@ assert(NS.ui.header.text:find("2%-day%-old AH scan"), NS.ui.header.text)
 -- Black Pearl Ring was last listed the day before the full scan.
 pb("all") run()
 assert(not names(NS.ui.rows):find("Black Pearl Ring"), names(NS.ui.rows))
--- Without a full scan on record, the newest day is all there is.
+-- Without a full scan on record, one search still doesn't stand in for it.
 Auctionator.SavedState = {}
 pb("all") run()
-assert(NS.ui.header.text:find("1%-day%-old AH scan"), NS.ui.header.text)
-assert(not names(NS.ui.rows):find("Gnoll Casting Gloves"),
-	names(NS.ui.rows))
+assert(NS.ui.header.text:find("2%-day%-old AH scan"), NS.ui.header.text)
+assert(names(NS.ui.rows):find("Gnoll Casting Gloves"), names(NS.ui.rows))

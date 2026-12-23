@@ -398,24 +398,47 @@ local function gearAge(id, rules)
 	end
 end
 
--- Items the class can wear seen in or since the last full scan, and that
--- scan's age in days. Without a full scan on record, the newest day.
+-- The age in days of the scan to plan from: Auctionator's last full scan,
+-- or the newest day without one on record. That record covers every realm
+-- and faction and is set as a scan starts, so an alt's scan or one cut
+-- short can point at a day this AH was hardly looked at. When it takes in
+-- under half of what the busiest day saw, the busiest day is used.
+local function scanAge(ages)
+	local counts, freshest = {}, math.huge
+	for _, age in ipairs(ages) do
+		counts[age] = (counts[age] or 0) + 1
+		freshest = math.min(freshest, age)
+	end
+	local recorded = math.max(fullScanAge() or freshest, freshest)
+	local seen, busiest = 0, freshest
+	for age, n in pairs(counts) do
+		if age <= recorded then
+			seen = seen + n
+		end
+		if n > counts[busiest]
+				or (n == counts[busiest] and age < busiest) then
+			busiest = age
+		end
+	end
+	return seen < counts[busiest] / 2 and busiest or recorded
+end
+
+-- Items the class can wear seen in or since that scan, and its age.
 function ns.freshItems(db, scale)
 	local rules = wearRules(scale)
-	local ids, ages, freshest = {}, {}, nil
+	local ids, ages = {}, {}
 	for key in pairs(db) do
 		local id = tonumber(key)
 		local age = id and gearAge(id, rules)
 		if age then
 			ids[#ids + 1] = id
 			ages[#ages + 1] = age
-			freshest = math.min(freshest or age, age)
 		end
 	end
-	if not freshest then
+	if #ids == 0 then
 		return {}, nil
 	end
-	local cutoff = math.max(fullScanAge() or freshest, freshest)
+	local cutoff = scanAge(ages)
 	local fresh = {}
 	for i, id in ipairs(ids) do
 		if ages[i] <= cutoff then
