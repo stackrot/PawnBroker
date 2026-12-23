@@ -430,7 +430,6 @@ function methods:ShowPlan(plan)
 	self:SetStatus(self.note or "Plan ready.")
 	self.note = nil
 	self:Refresh()
-	self:Show()
 end
 
 window()

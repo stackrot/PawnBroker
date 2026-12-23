@@ -523,7 +523,11 @@ local function loadGear()
 	end
 end
 
+-- For the window only, as in chat this would be a line every step.
 local function loading(loaded, total)
+	if not ns.ui:IsShown() then
+		return
+	end
 	ns.status(string.format("loading item data %d/%d...", loaded, total))
 end
 
