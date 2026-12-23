@@ -601,11 +601,13 @@ function ns.copper(word)
 	return g * 10000 + s * 100 + c
 end
 
--- "", "1g50s", "all +2", "net": the budget defaults to the gold you carry,
--- "all" lifts it, +N includes items up to N levels above yours, and "net"
--- plans by net cost (what's left after selling the items to a vendor).
+-- "", "1g50s", "1g 50s", "all +2", "net": the budget defaults to the gold
+-- you carry, "all" lifts it, +N includes items up to N levels above yours,
+-- and "net" plans by net cost (what's left after selling the items to a
+-- vendor).
 function ns.parse(msg)
 	local opts = { ahead = 0, budget = GetMoney() }
+	local amount = 0
 	for word in msg:lower():gmatch("%S+") do
 		local ahead = word:match("^%+(%d+)$")
 		local copper = ns.copper(word)
@@ -616,7 +618,8 @@ function ns.parse(msg)
 		elseif word == "net" then
 			opts.net = true
 		elseif copper then
-			opts.budget = copper
+			amount = amount + copper
+			opts.budget = amount
 		else
 			return nil
 		end
