@@ -19,14 +19,20 @@ local function failed(j)
 	end
 end
 
--- Rows for a version of gear the class can wear, by item ID.
+-- Rows for a version of gear the class can wear, by item ID. One that's
+-- partly your own auctions may have your price, so addListing leaves it out.
 local function pick(j, row)
 	local key = row.itemKey
-	if key.itemSuffix == 0 or row.minPrice == 0 or not j.wears(key.itemID) then
+	if key.itemSuffix == 0 then
+		return
+	end
+	j.versioned[key.itemID] = true
+	if row.minPrice == 0 or not j.wears(key.itemID) then
 		return
 	end
 	local listing = { key = key, buyoutAmount = row.minPrice,
-		totalQuantity = row.totalQuantity }
+		totalQuantity = row.totalQuantity,
+		containsOwnerItem = row.containsOwnerItem }
 	j.items[key.itemID] = j.items[key.itemID] or {}
 	table.insert(j.items[key.itemID], listing)
 	table.insert(j.missing, listing)
@@ -52,23 +58,39 @@ local function save(j)
 	if items == 0 then
 		return
 	end
-	ns.recordScan({ items = items, versions = versions,
-		failed = incomplete, browse = incomplete == 0 and time() or nil })
+	ns.pruneListings(j.versioned)
+	-- When most didn't load it's as good as no scan, so the reminders stay.
+	if incomplete <= items then
+		ns.recordScan({ items = items, versions = versions,
+			failed = incomplete, browse = time(), versioned = j.versioned })
+	end
 	if ns.ui:IsShown() then
-		ns.ui:Plan(string.format("Priced %d versions of %d random-suffix items from Auctionator's scan.", versions, items))
+		local note = string.format("Priced %d versions of %d random-suffix items from Auctionator's scan.", versions, items)
+		if incomplete > 0 then
+			note = note .. " " .. incomplete .. " more didn't load."
+		end
+		ns.ui:Plan(note)
 	end
 end
 
--- The row's key doesn't say which stats the suffix gives, but the AH has a
--- link to one of its listings. The client may have to load the item first,
--- and asking for the key's info has it do that.
+-- A link to one of the key's listings, or nil while the client still has
+-- to load the item, which can also give one without a name.
+local function sampleLink(key)
+	local link = C_AuctionHouse.GetItemKeySampleLink(key)
+	if link and not link:find("[]", 1, true) then
+		return link
+	end
+end
+
+-- The row's key doesn't say which stats the suffix gives, so each version
+-- needs a link. Asking for the key's info has the client load the item.
 local function readLinks(j)
 	local left = {}
 	ns.each(j.missing, function(listing)
 		if job ~= j then
 			return
 		end
-		listing.itemLink = C_AuctionHouse.GetItemKeySampleLink(listing.key)
+		listing.itemLink = sampleLink(listing.key)
 		if not listing.itemLink then
 			left[#left + 1] = listing
 			C_AuctionHouse.GetItemKeyInfo(listing.key)
@@ -92,8 +114,8 @@ local function read(rows)
 	if not scale or type(rows) ~= "table" then
 		return
 	end
-	local j = { wears = ns.wearer(scale), items = {}, missing = {},
-		arrived = GetTime() }
+	local j = { wears = ns.wearer(scale), items = {}, versioned = {},
+		missing = {}, arrived = GetTime() }
 	job = j
 	ns.each(rows, function(row) pick(j, row) end, function()
 		if job == j then

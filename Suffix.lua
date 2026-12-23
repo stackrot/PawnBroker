@@ -60,12 +60,19 @@ function ns.variants(id)
 	end
 end
 
--- Whether every version on the AH was read in the last day, from a scan by
--- Auctionator. A manual scan only covers levels near yours.
-function ns.sawAllSuffixes()
+-- The item IDs with versions on the AH, from a scan by Auctionator in the
+-- last day, or nil.
+local function versioned()
 	local last = scans()[ns.character()]
-	return last and last.browse
-		and time() - last.browse < STALE_HOURS * 3600 or false
+	if last and last.browse and time() - last.browse < STALE_HOURS * 3600 then
+		return last.versioned
+	end
+end
+
+-- Whether such a scan saw no version of this item.
+function ns.noVersions(id)
+	local ids = versioned()
+	return ids ~= nil and not ids[id]
 end
 
 -- Why the cache needs refreshing, or nil while it's fine.
@@ -79,8 +86,9 @@ function ns.suffixNotice()
 	if hours >= STALE_HOURS then
 		return "Random-suffix prices are " .. hours .. "h old." .. how
 	end
+	-- A scan by Auctionator covers every level.
 	local gained = UnitLevel("player") - last.level
-	if gained >= LEVELS_PAST and not ns.sawAllSuffixes() then
+	if gained >= LEVELS_PAST and not versioned() then
 		return "You're " .. gained
 			.. " levels past the last suffix scan." .. how
 	end
@@ -148,9 +156,20 @@ function ns.saveListings(id, listings)
 	return #variants
 end
 
--- Records this character's last scan. browse is when every version in an
--- Auctionator scan was last read. The counts are only there to look at
--- when a scan goes wrong.
+-- Drops the prices of every item a full scan listed no versions of.
+function ns.pruneListings(versioned)
+	local items = cache()
+	for id in pairs(items) do
+		if not versioned[id] then
+			items[id] = nil
+			stamp = stamp + 1
+		end
+	end
+end
+
+-- Records this character's last scan. browse is when one by Auctionator was
+-- last read, and versioned the item IDs it listed versions of, for any
+-- class. The counts are only there to look at when a scan goes wrong.
 function ns.recordScan(result)
 	result.time, result.level = time(), UnitLevel("player")
 	scans()[ns.character()] = result
@@ -317,9 +336,10 @@ end
 local function complete(s)
 	scan = nil
 	if s.unloaded == 0 and s.failed == 0 then
+		local last = scans()[ns.character()] or {}
 		ns.recordScan({ items = #s.ids, versions = s.found,
 			empty = s.empty, failed = s.failed,
-			browse = (scans()[ns.character()] or {}).browse })
+			browse = last.browse, versioned = last.versioned })
 	end
 	changed()
 	if ns.ui and ns.ui:IsShown() then

@@ -320,11 +320,12 @@ function browseScan()
 		for _, l in ipairs(split and listings(id) or {}) do
 			local suf = sufOf(l.itemLink)
 			local row = bySuffix[suf]
-			if row and not l.containsOwnerItem then
+			if row then
 				row.totalQuantity = row.totalQuantity + 1
 				row.minPrice = math.min(row.minPrice, l.buyoutAmount)
-			elseif not l.containsOwnerItem then
-				bySuffix[suf] = { itemKey = { itemID = id, itemLevel = 0, itemSuffix = suf, battlePetSpeciesID = 0 }, minPrice = l.buyoutAmount, totalQuantity = 1 }
+				row.containsOwnerItem = row.containsOwnerItem or l.containsOwnerItem
+			else
+				bySuffix[suf] = { itemKey = { itemID = id, itemLevel = 0, itemSuffix = suf, battlePetSpeciesID = 0 }, minPrice = l.buyoutAmount, totalQuantity = 1, containsOwnerItem = l.containsOwnerItem or false }
 				rows[#rows + 1] = bySuffix[suf]
 			end
 		end

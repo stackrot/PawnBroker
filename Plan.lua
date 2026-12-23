@@ -109,9 +109,12 @@ local function consider(ctx, id)
 	if unique and ctx.base.ids[id] then
 		return
 	end
-	-- Plain armour looks like it's missing a suffix. Once every suffix on
-	-- the AH has been read, having none settles it.
-	if random == "guess" and not ns.variants(id) and ns.sawAllSuffixes() then
+	-- Plain armour looks like it's missing a suffix, but not once a scan has
+	-- listed it without one. Any other item without versions has sold out.
+	if random and not ns.variants(id) and ns.noVersions(id) then
+		if random ~= "guess" then
+			return
+		end
 		random = false
 	end
 	if random then

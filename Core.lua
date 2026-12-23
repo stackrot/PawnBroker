@@ -150,7 +150,8 @@ local function clean(db)
 	end
 	filter(db.scans or {}, function(s)
 		return type(s) == "table" and isNumber(s.time) and isNumber(s.level)
-			and (s.browse == nil or isNumber(s.browse))
+			and (s.browse == nil or isNumber(s.browse)
+				and type(s.versioned) == "table")
 	end)
 	filter(db.scales or {}, function(name)
 		return type(name) == "string"
