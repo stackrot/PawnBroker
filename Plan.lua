@@ -605,7 +605,7 @@ end
 
 -- "1g50s" as copper, or nil when word isn't an amount like that.
 function ns.copper(word)
-	if not (word:find("^[%dgsc]+$") and word:find("%d[gsc]")) then
+	if word == "" or word:gsub("%d+[gsc]", "") ~= "" then
 		return nil
 	end
 	local g = tonumber(word:match("(%d+)g")) or 0
