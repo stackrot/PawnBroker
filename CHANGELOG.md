@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.2
+
+- Plans and suffix scans now wait for the game to load the items they need, and ask again for any it drops. Before, a plan could start with most of the AH missing and say hundreds of items "didn't load", and planning again didn't help.
+- A full scan on another character's AH, or one you cut short by closing the AH, no longer leaves a plan with only a few items to choose from.
+- A budget with a space in it, like `1g 50s`, now counts in full. It used to plan with just the 50s. An amount missing its unit, like `1g50`, now shows the budget help instead of planning with 1g.
+- An item, or a set of items, that costs almost exactly your budget is no longer left out of the plan.
+- If you change the budget while a plan is running, the new plan runs next instead of being ignored. The same goes for the plan after a suffix scan.
+- Changing your Pawn scale's weights now always changes the next plan's scores.
+- Items without stats, such as trinkets with only a use effect, no longer count as "didn't load".
+- The window remembers its budget, Levels above and Net cost after a reload, so `/pb scan` and the Plan button use them.
+- If you close the window while a plan is running, it stays closed.
+- Stopping a suffix scan early says it was still preparing, not "stopped at -1/0".
+- Planning uses less memory, most of all for the first plan after you log in.
+
 ## 0.1.1
 
 - If Pawn reports an addon it can't work with, `/pb` tells you to check `/pawn` instead of planning with wrong scores. Pawn added this check in 2.14.5.
