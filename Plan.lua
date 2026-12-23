@@ -97,7 +97,10 @@ end
 local function upgrade(ctx, link, beat)
 	local item = PawnGetItemData(link)
 	if not item then
-		count(ctx, "unread")
+		-- Pawn gives nothing for a loaded item without stats either.
+		if not C_Item.GetItemInfo(link) then
+			count(ctx, "unread")
+		end
 		return nil
 	end
 	local gain = score(item, ctx.scale) - beat
