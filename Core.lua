@@ -10,6 +10,7 @@ ns.NEAR = 500	-- default net cost (copper) that counts as near vendor price
 
 local PREFIX = "|cff33ff99PawnBroker|r: "
 local STALL = 3	-- seconds with no item data arriving before giving up
+local ASK_EVERY = 0.4	-- seconds between requests for items still missing
 
 -- Rings and trinkets compete with the weaker of their two slots, and all
 -- hand-held items share one group, so a plan never buys two things that
@@ -424,50 +425,41 @@ function ns.freshItems(db, scale)
 	return fresh, cutoff
 end
 
--- Calls done once every item is cached, or once nothing has arrived for
--- STALL seconds. progress(loaded, total) reports along the way. The
--- client keeps the callback of a load that never answers until you log
--- out, so done is let go once called, with the run it belongs to.
-function ns.loadItems(ids, done, progress)
-	local pending = 0
-	local function once()
-		local finish = done
-		done = nil
-		if finish then
-			finish()
-		end
-	end
-	local cached = C_Item.IsItemDataCachedByID
+-- Asks for each item the client has no data for, and returns those.
+local function request(ids)
+	local missing = {}
 	for _, id in ipairs(ids) do
-		if cached and not cached(id) then
-			pending = pending + 1
-			Item:CreateFromItemID(id):ContinueOnItemLoad(function()
-				pending = pending - 1
-				if pending == 0 then
-					once()
+		if not C_Item.IsItemDataCachedByID(id) then
+			missing[#missing + 1] = id
+			C_Item.RequestLoadItemDataByID(id)
+		end
+	end
+	return missing
+end
+
+-- Calls done once every item is cached, or once nothing has arrived for
+-- STALL seconds. progress(loaded, total) reports as they arrive. The
+-- client can drop a request or answer it without the data, so this goes
+-- by what's cached and asks again for what isn't.
+function ns.loadItems(ids, done, progress)
+	local missing = request(ids)
+	local total, arrived = #missing, GetTime()
+	local function wait()
+		if #missing == 0 or GetTime() - arrived >= STALL then
+			return done()
+		end
+		C_Timer.After(ASK_EVERY, function()
+			local left = request(missing)
+			if #left < #missing then
+				missing, arrived = left, GetTime()
+				if progress then
+					progress(total - #left, total)
 				end
-			end)
-		end
+			end
+			wait()
+		end)
 	end
-	if pending == 0 then
-		return once()
-	end
-	local total, last, still = pending, pending, 0
-	local function check()
-		if not done then
-			return
-		end
-		if progress then
-			progress(total - pending, total)
-		end
-		still = pending < last and 0 or still + 1
-		last = pending
-		if still >= STALL then
-			return once()
-		end
-		C_Timer.After(1, check)
-	end
-	C_Timer.After(1, check)
+	wait()
 end
 
 -- Runs work(item) for each item, FRAME_MS of it per frame so nothing

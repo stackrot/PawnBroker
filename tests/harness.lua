@@ -176,21 +176,20 @@ C_Item = {
 		return out
 	end,
 	IsItemDataCachedByID = function(id) return itemLoaded(id) end,
-	RequestLoadItemDataByID = function() C_Item_Requests = C_Item_Requests + 1 end,
+	RequestLoadItemDataByID = function(id)
+		C_Item_Requests = C_Item_Requests + 1
+		if LOST[id] then LOST[id] = LOST[id] > 1 and LOST[id] - 1 or nil end
+	end,
 }
 -- UNLOADED[id]: the client never gets the item's data. LOADING[id]: it
--- arrives at that clock time. QUALITY[id] overrides the default green.
-UNLOADED, LOADING, QUALITY = {}, {}, {}
+-- arrives at that clock time. LOST[id] = n: it arrives with the nth
+-- request, as this client drops some. QUALITY[id] overrides the default
+-- green.
+UNLOADED, LOADING, LOST, QUALITY = {}, {}, {}, {}
 function itemLoaded(id)
-	return not UNLOADED[id] and not (LOADING[id] and now < LOADING[id])
+	return not UNLOADED[id] and not LOST[id]
+		and not (LOADING[id] and now < LOADING[id])
 end
-Item = { CreateFromItemID = function(_, id)
-	return { ContinueOnItemLoad = function(_, f)
-		if not UNLOADED[id] and LOADING[id] then
-			C_Timer.After(math.max(0, LOADING[id] - now), f)
-		end
-	end }
-end }
 TOOLTIPS = 0	-- tooltips read, one per item scored
 C_TooltipInfo = { GetHyperlink = function(link)
 	TOOLTIPS = TOOLTIPS + 1

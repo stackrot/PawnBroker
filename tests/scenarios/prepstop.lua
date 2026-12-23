@@ -12,15 +12,16 @@ assert(not NS.scanning(), "the stopped scan began")
 -- Loading item data throws: the scan ends and the error is reported.
 local cached = C_Item.IsItemDataCachedByID
 C_Item.IsItemDataCachedByID = function() return false end
-local item = Item
-Item = { CreateFromItemID = function() error("no item mixin") end }
+local request = C_Item.RequestLoadItemDataByID
+C_Item.RequestLoadItemDataByID = function() error("no item data") end
 pb("scan")
 assert(not NS.scanning(), "scan still marked as running")
-assert(#errors > 0 and errors[1]:find("no item mixin"), "error not reported")
+assert(#errors > 0 and errors[1]:find("no item data"), "error not reported")
 text = NS.ui.status.text
 assert(text == "Suffix scan stopped while preparing (Lua error).", text)
 -- With loading back, a new scan runs to the end.
-C_Item.IsItemDataCachedByID, Item = cached, item
+C_Item.IsItemDataCachedByID = cached
+C_Item.RequestLoadItemDataByID = request
 pb("scan") run()
 assert(NS.ui.status.text:find("[Ss]uffix scan done"), NS.ui.status.text)
 assert(#errors == 1, errors[#errors])

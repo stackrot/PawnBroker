@@ -5,10 +5,12 @@ geterrorhandler = function()
 	return function(e) errors[#errors + 1] = tostring(e) end
 end
 local cached = C_Item.IsItemDataCachedByID
+local request = C_Item.RequestLoadItemDataByID
 C_Item.IsItemDataCachedByID = function() return false end
-Item = { CreateFromItemID = function() error("no item mixin") end }
+C_Item.RequestLoadItemDataByID = function() error("no item data") end
 pb("") run()
-assert(#errors > 0 and errors[1]:find("no item mixin"), "error not reported")
+assert(#errors > 0 and errors[1]:find("no item data"), "error not reported")
 C_Item.IsItemDataCachedByID = cached
+C_Item.RequestLoadItemDataByID = request
 pb("") run()
 assert(NS.ui.status.text == "Plan ready.", NS.ui.status.text)

@@ -515,7 +515,7 @@ end
 local function loadGear()
 	for slot = 1, 18 do
 		local id = GetInventoryItemID("player", slot)
-		if id and C_Item.RequestLoadItemDataByID then
+		if id then
 			C_Item.RequestLoadItemDataByID(id)
 		end
 	end
@@ -564,7 +564,6 @@ local function run(opts, quick)
 	local key = inputs(opts)
 	busy = true
 	ns.status(string.format("checking %d items...", #ctx.ids))
-	loadGear()
 	-- Gear and item data load side by side; scoring starts once both are.
 	local waiting = 2
 	local function ready()
@@ -580,7 +579,10 @@ local function run(opts, quick)
 			function() busy = false end)
 	end
 	-- An error here would otherwise leave busy set until a /reload.
-	local ok, e = pcall(ns.loadItems, ctx.ids, ready, loading)
+	local ok, e = pcall(function()
+		loadGear()
+		ns.loadItems(ctx.ids, ready, loading)
+	end)
 	if not ok then
 		busy = false
 		return geterrorhandler()(e)
