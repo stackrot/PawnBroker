@@ -54,6 +54,22 @@ local function widget()
 	function w.CreateTexture() return widget() end
 	function w.GetPortrait() return widget() end
 	function w.SetEnabled(self, e) self.enabled = e end
+	-- A dropdown: SetupMenu's function fills menu with its radio buttons,
+	-- at once if it's showing, then whenever it's shown or opened.
+	function w.SetShown(self, s)
+		if s and not self.shown and self.generate then self:GenerateMenu() end
+		self.shown = s
+	end
+	function w.SetupMenu(self, generate)
+		self.generate = generate
+		if self.shown then self:GenerateMenu() end
+	end
+	function w.GenerateMenu(self)
+		self.menu = {}
+		self.generate(self, { CreateRadio = function(_, text, isSelected, select, data)
+			table.insert(self.menu, { text = text, picked = isSelected(data), pick = function() select(data) end })
+		end })
+	end
 	function w.SetChecked(self, c) self.checked = c and true or false end
 	function w.GetChecked(self) return self.checked end
 	return setmetatable(w, { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return function() end end end })

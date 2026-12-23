@@ -140,7 +140,7 @@ local function filter(t, keep)
 end
 
 local function clean(db)
-	for _, key in ipairs({ "ui", "scans", "suffix", "report" }) do
+	for _, key in ipairs({ "ui", "scans", "suffix", "report", "scales" }) do
 		if db[key] ~= nil and type(db[key]) ~= "table" then
 			db[key] = nil
 		end
@@ -150,6 +150,9 @@ local function clean(db)
 	end
 	filter(db.scans or {}, function(s)
 		return type(s) == "table" and isNumber(s.time) and isNumber(s.level)
+	end)
+	filter(db.scales or {}, function(name)
+		return type(name) == "string"
 	end)
 	filter(db.suffix or {}, function(items)
 		if type(items) ~= "table" then
@@ -182,8 +185,8 @@ function ns.character()
 	return UnitName("player") .. "-" .. GetRealmName()
 end
 
--- The first visible Pawn scale by name, plus how many are visible.
-function ns.pickScale()
+-- The visible Pawn scales, by name.
+function ns.scales()
 	local names = {}
 	for name in pairs(PawnCommon.Scales) do
 		if PawnIsScaleVisible(name) then
@@ -191,7 +194,30 @@ function ns.pickScale()
 		end
 	end
 	table.sort(names)
-	return names[1], #names
+	return names
+end
+
+function ns.scaleLabel(name)
+	return PawnGetScaleLocalizedName and PawnGetScaleLocalizedName(name) or name
+end
+
+-- The scale this character plans with: the one picked in the window while
+-- it's visible, else the first.
+function ns.pickScale()
+	local names = ns.scales()
+	local picked = (ns.db().scales or {})[ns.character()]
+	for _, name in ipairs(names) do
+		if name == picked then
+			return name
+		end
+	end
+	return names[1]
+end
+
+function ns.setScale(name)
+	local db = ns.db()
+	db.scales = db.scales or {}
+	db.scales[ns.character()] = name
 end
 
 -- Pawn's names for weapon and armour types, by item subclass.

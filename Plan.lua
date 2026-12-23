@@ -1,5 +1,5 @@
 -- The planner: scores every wearable item in the latest Auctionator scan
--- with Pawn's visible scale, compares it with what you own, and picks the
+-- with a Pawn scale, compares it with what you own, and picks the
 -- buys with the largest total Pawn gain that fit the budget: at most one
 -- item a slot, with rings, trinkets and one-handers also bought in pairs. Random-suffix items are priced per version from
 -- the /pb scan cache. Results go to the window, to an Auctionator
@@ -264,18 +264,13 @@ local function describe(o)
 end
 
 local function header(ctx)
-	local scale = PawnGetScaleLocalizedName
-		and PawnGetScaleLocalizedName(ctx.scale) or ctx.scale
-	if ctx.visible > 1 then
-		scale = scale .. " (first of " .. ctx.visible
-			.. " visible scales; hide the others in Pawn to change)"
-	end
 	local ahead = ctx.maxLevel > ctx.level
 		and (", items up to " .. ctx.maxLevel) or ""
 	local budget = ctx.budget and ns.money(ctx.budget) or "unlimited"
 	local age = ctx.age == 0 and "today's AH scan"
 		or (ctx.age .. "-day-old AH scan")
-	return string.format("%s, level %d%s, %sbudget %s, %s.", scale,
+	return string.format("%s, level %d%s, %sbudget %s, %s.",
+		ns.scaleLabel(ctx.scale),
 		ctx.level, ahead, ctx.net and "net " or "", budget, age)
 end
 
@@ -460,7 +455,7 @@ local function prepare(opts)
 		return nil, missing
 	end
 	local db = ns.auctionator()
-	local scale, visible = ns.pickScale()
+	local scale = ns.pickScale()
 	if not scale then
 		return nil, "no Pawn scale is visible. Show one in /pawn."
 	end
@@ -470,7 +465,7 @@ local function prepare(opts)
 	end
 	local level = UnitLevel("player")
 	return {
-		db = db, scale = scale, visible = visible,
+		db = db, scale = scale,
 		ids = ids, age = age, level = level,
 		maxLevel = level + opts.ahead, budget = opts.budget,
 		near = opts.near, net = opts.net,

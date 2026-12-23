@@ -217,6 +217,30 @@ local function render(plan)
 	f.list:SetHeight(math.max(1, n * ROW))
 end
 
+-- Picks which Pawn scale to plan with. Only there with two or more shown
+-- in Pawn.
+local function scalePicker()
+	f.scale = CreateFrame("DropdownButton", nil, f,
+		"WowStyle1DropdownTemplate")
+	f.scale:SetWidth(150)
+	f.scale:SetPoint("LEFT", f.planButton, "RIGHT", 14, 0)
+	local function picked(name)
+		return name == ns.pickScale()
+	end
+	local function pick(name)
+		ns.setScale(name)
+		f:Plan(nil, true)
+	end
+	-- Hidden first, as the menu is filled at once while it's showing and
+	-- Pawn has no scales yet. After that it's filled each time it opens.
+	f.scale:Hide()
+	f.scale:SetupMenu(function(_, root)
+		for _, name in ipairs(ns.scales()) do
+			root:CreateRadio(ns.scaleLabel(name), picked, pick, name)
+		end
+	end)
+end
+
 local function controls()
 	local label = text(f, "GameFontNormalSmall")
 	label:SetPoint("TOPLEFT", PAD + 4, -62)
@@ -251,6 +275,7 @@ local function controls()
 	net:SetText("Net cost")
 	f.planButton = button(f, "Plan", 80, function() f:Plan() end)
 	f.planButton:SetPoint("LEFT", net, "RIGHT", 14, 0)
+	scalePicker()
 	f.scanButton = button(f, "Scan suffixes", 120, function()
 		if ns.scanning() then
 			ns.stopScan()
@@ -353,6 +378,7 @@ end
 
 -- Scan button: "Stop scan" while one runs, usable only with the AH open.
 function methods:Refresh()
+	self.scale:SetShown(not ns.missing() and #ns.scales() > 1)
 	local scanning = ns.scanning()
 	self.scanButton:SetText(scanning and "Stop scan" or "Scan suffixes")
 	self.scanButton:SetEnabled(scanning or ns.ahOpen())
