@@ -13,13 +13,6 @@ local OVER_BUDGET = 5	-- out-of-budget items worth mentioning
 local NEAR_MAX = 8	-- near-vendor alternatives worth mentioning
 local REUSE = 120	-- seconds a run's scored items serve a quick re-plan
 
-local SLOTS = {
-	Head = { 1 }, Neck = { 2 }, Shoulder = { 3 }, Chest = { 5 },
-	Waist = { 6 }, Legs = { 7 }, Feet = { 8 }, Wrist = { 9 },
-	Hands = { 10 }, Finger = { 11, 12 }, Trinket = { 13, 14 },
-	Back = { 15 }, Ranged = { 18 },
-}
-
 -- The plan's title when it buys nothing, in the window and the report.
 ns.NOTHING = "Nothing in the scan beats your gear within budget."
 
@@ -27,75 +20,14 @@ local busy = false
 local queued	-- the latest plan asked for while busy
 local last	-- the last full run's context, inputs and time
 
--- Pawn's unenchanted score, the figure its own upgrade arrows compare.
-local function score(item, scale)
-	local _, value = PawnGetSingleValueFromItem(item, scale)
-	return value or 0
-end
-
--- nil while the slot holds an item Pawn hasn't read yet. Pawn also gives
--- nothing for an item without stats, which once loaded scores 0.
-local function slotScore(slot, scale)
-	local item, had = PawnGetItemDataForInventorySlot(slot, true)
-	if item then
-		return score(item, scale)
-	end
-	local link = had and GetInventoryItemLink("player", slot)
-	if link and not C_Item.GetItemInfo(link) then
-		return nil
-	end
-	return 0
-end
-
--- Scores to beat for each slot group, plus the weapon set-up. A slot
--- Pawn can't read counts as empty and its item goes in base.unread.
-local function baselines(scale)
-	local base = { unread = {} }
-	local function read(slot)
-		local value = slotScore(slot, scale)
-		if value then
-			return value
-		end
-		table.insert(base.unread, GetInventoryItemLink("player", slot))
-		return 0
-	end
-	for group, slots in pairs(SLOTS) do
-		for _, slot in ipairs(slots) do
-			local value = read(slot)
-			base[group] = math.min(base[group] or value, value)
-		end
-	end
-	base.main, base.off = read(16), read(17)
-	base.twoHanded = ns.twoHanded()
-	return base
-end
-
--- What an item of this equip location replaces, or nil when it can't be
--- worn with the current weapons (an off hand beside a two-hander).
-local function baseline(base, loc)
-	local group = ns.GROUPS[loc]
-	if group ~= "Weapon" then
-		return base[group]
-	end
-	if loc == "INVTYPE_2HWEAPON" then
-		return base.main + base.off
-	end
-	if not ns.OFF_HAND[loc] then
-		return base.main
-	end
-	if not base.twoHanded then
-		return base.off
-	end
-end
-
 local function count(ctx, why)
 	ctx.skipped[why] = (ctx.skipped[why] or 0) + 1
 end
 
--- How much Pawn rates link above beat, what it would replace, or nil when
--- that's no upgrade. Most items aren't, so this runs before their option
--- is built.
-local function upgrade(ctx, link, beat)
+-- How much link adds to what you own by Pawn's score and the value of what
+-- it replaces, or nil when that's no upgrade. Most items aren't, so this
+-- runs before their option is built.
+local function upgrade(ctx, link, loc)
 	local item = PawnGetItemData(link)
 	if not item then
 		-- Pawn gives nothing for a loaded item without stats either.
@@ -104,11 +36,13 @@ local function upgrade(ctx, link, beat)
 		end
 		return nil
 	end
-	local gain = score(item, ctx.scale) - beat
+	if not PawnIsArmorBestTypeForPlayer(item) then
+		return nil
+	end
+	local gain, beat = ns.gain(ctx.base, loc, ns.score(item, ctx.scale))
 	-- Pawn ignores anything less than half a percent better.
-	if PawnIsArmorBestTypeForPlayer(item) and gain > 0
-			and gain > beat * 0.005 then
-		return gain
+	if gain and gain > 0 and gain > beat * 0.005 then
+		return gain, beat
 	end
 end
 
@@ -129,7 +63,7 @@ end
 
 -- Each cached version of a random-suffix item is its own option. The
 -- shopping list searches the base name, which finds every version.
-local function offerVariants(ctx, id, loc, beat, level, vendor)
+local function offerVariants(ctx, id, loc, level, vendor)
 	local variants, read = ns.variants(id)
 	if not variants then
 		if inScanRange(ctx, level) then
@@ -140,7 +74,7 @@ local function offerVariants(ctx, id, loc, beat, level, vendor)
 	ctx.suffixRead = math.min(ctx.suffixRead or read, read)
 	local base = C_Item.GetItemInfo(id)
 	for _, v in ipairs(variants) do
-		local gain = upgrade(ctx, v.link, beat)
+		local gain, beat = upgrade(ctx, v.link, loc)
 		if gain then
 			offer(ctx, {
 				name = v.link:match("%[(.-)%]") or base, link = v.link,
@@ -158,8 +92,7 @@ local function consider(ctx, id)
 		return count(ctx, "unread")
 	end
 	level = level or 0
-	local beat = baseline(ctx.base, loc)
-	if level > ctx.maxLevel or not beat then
+	if level > ctx.maxLevel then
 		return
 	end
 	local random, unusable = ns.verdict(link, quality)
@@ -167,10 +100,13 @@ local function consider(ctx, id)
 		return count(ctx, "unusable")
 	end
 	if random then
-		return offerVariants(ctx, id, loc, beat, level, sell or 0)
+		return offerVariants(ctx, id, loc, level, sell or 0)
 	end
 	local price = Auctionator.API.v1.GetAuctionPriceByItemID(ns.ADDON, id)
-	local gain = price and upgrade(ctx, link, beat)
+	if not price then
+		return
+	end
+	local gain, beat = upgrade(ctx, link, loc)
 	if gain then
 		offer(ctx, {
 			name = name, link = link, search = '"' .. name .. '"',
@@ -349,6 +285,17 @@ local function unreadLine(base)
 	end
 end
 
+local function bagLine(base)
+	local names = {}
+	for _, link in ipairs(base.better) do
+		names[#names + 1] = link:match("%[(.-)%]") or link
+	end
+	if #names > 0 then
+		return "Better than what you wear and already in your bags: "
+			.. table.concat(names, ", ") .. ". The plan only buys what beats that."
+	end
+end
+
 local function skippedLine(skipped)
 	local parts = {}
 	if skipped.unusable then
@@ -446,6 +393,7 @@ local function report(ctx, chosen, over)
 			ns.money(r.total), ns.money(GetMoney())))
 	end
 	note(unreadLine(ctx.base))
+	note(bagLine(ctx.base))
 	note(suffixLine(ctx))
 	note(skippedLine(ctx.skipped))
 	if #chosen > 0 then
@@ -502,7 +450,7 @@ end
 -- second before treating any slot it still can't read as empty.
 local function readGear(ctx, tries, done)
 	local ok, err = pcall(function()
-		ctx.base = baselines(ctx.scale)
+		ctx.base = ns.readWorn(ctx.scale)
 	end)
 	if not ok then
 		busy = false
@@ -520,6 +468,9 @@ local function loadGear()
 		if id then
 			C_Item.RequestLoadItemDataByID(id)
 		end
+	end
+	for _, link in ipairs(ns.bagGear()) do
+		C_Item.RequestLoadItemDataByID(link)
 	end
 end
 
@@ -544,6 +495,9 @@ local function inputs(opts)
 	for slot = 1, 18 do
 		parts[#parts + 1] = GetInventoryItemLink("player", slot) or ""
 	end
+	for _, link in ipairs(ns.bagGear()) do
+		parts[#parts + 1] = link
+	end
 	return table.concat(parts, "|")
 end
 
@@ -559,6 +513,22 @@ local function replan(opts)
 	ctx.budget, ctx.net, ctx.near = opts.budget, opts.net, opts.near
 	finish(ctx)
 	return true
+end
+
+-- Scores what's in your bags, which with what you wear is what the AH's
+-- items are then scored against.
+local function scoreAll(ctx, done)
+	local function failed()
+		busy = false
+	end
+	ns.each(ns.bagGear(), function(link)
+		if not ns.addBagged(ctx.base, link, ctx.scale, ctx.maxLevel) then
+			count(ctx, "unread")
+		end
+	end, function()
+		ns.settle(ctx.base)
+		ns.each(ctx.ids, function(id) consider(ctx, id) end, done, failed)
+	end, failed)
 end
 
 -- A plan asked for while another is scoring runs in its place once the
@@ -585,16 +555,14 @@ local function run(opts, quick)
 		if waiting > 0 then
 			return
 		end
-		ns.each(ctx.ids, function(id) consider(ctx, id) end,
-			function()
-				last = { ctx = ctx, inputs = key, at = GetTime() }
-				if queued then
-					busy = false
-					return run(queued, true)
-				end
-				finish(ctx)
-			end,
-			function() busy = false end)
+		scoreAll(ctx, function()
+			last = { ctx = ctx, inputs = key, at = GetTime() }
+			if queued then
+				busy = false
+				return run(queued, true)
+			end
+			finish(ctx)
+		end)
 	end
 	-- An error here would otherwise leave busy set until a /reload.
 	local ok, e = pcall(function()

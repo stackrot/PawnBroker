@@ -13,6 +13,7 @@
 
 Core.lua
 Suffix.lua
+Gear.lua
 Plan.lua
 UI.lua
 Main.lua

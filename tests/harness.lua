@@ -177,6 +177,7 @@ C_Item = {
 	end,
 	IsItemDataCachedByID = function(id) return itemLoaded(id) end,
 	RequestLoadItemDataByID = function(id)
+		id = idOf(id)
 		C_Item_Requests = C_Item_Requests + 1
 		if LOST[id] then LOST[id] = LOST[id] > 1 and LOST[id] - 1 or nil end
 	end,
@@ -233,6 +234,14 @@ function equippedInfo(id)
 		end
 	end
 end
+-- BAGS[n]: links of what's in your backpack. DUAL: you can dual wield.
+BAGS = {}
+C_Container = {
+	GetContainerNumSlots = function(bag) return bag == 0 and #BAGS or 0 end,
+	GetContainerItemLink = function(bag, slot) return bag == 0 and BAGS[slot] or nil end,
+}
+function CanDualWield() return DUAL or false end
+function mockLink(id) return "item:" .. id .. "|h[" .. MOCK[id].name .. "]" end
 function GetInventoryItemID(_, slot) return EQUIPPED[slot] and idOf(EQUIPPED[slot].link) end
 C_Item_Requests = 0
 function PawnGetSingleValueFromItem(item) local v = weigh(item.stats) return v, v end
@@ -334,7 +343,7 @@ end
 SlashCmdList = {}
 local ns = {}
 NS = ns
-for _, f in ipairs({ "Core.lua", "Suffix.lua", "Plan.lua", "UI.lua", "Main.lua" }) do
+for _, f in ipairs({ "Core.lua", "Suffix.lua", "Gear.lua", "Plan.lua", "UI.lua", "Main.lua" }) do
 	local c = assert(loadfile(arg[3] .. "/" .. f))
 	c("PawnBroker", ns)
 end
