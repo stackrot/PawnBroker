@@ -476,7 +476,8 @@ function ns.freshItems(db, scale)
 	return fresh, cutoff
 end
 
--- Asks for each item the client has no data for, and returns those.
+-- Asks for each item, by ID or link, the client has no data for, and
+-- returns those.
 local function request(ids)
 	local missing = {}
 	for _, id in ipairs(ids) do

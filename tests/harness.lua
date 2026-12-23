@@ -195,7 +195,7 @@ C_Item = {
 		end
 		return out
 	end,
-	IsItemDataCachedByID = function(id) return itemLoaded(id) end,
+	IsItemDataCachedByID = function(id) return itemLoaded(idOf(id)) end,
 	RequestLoadItemDataByID = function(id)
 		id = idOf(id)
 		C_Item_Requests = C_Item_Requests + 1

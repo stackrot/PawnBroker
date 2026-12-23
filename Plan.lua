@@ -502,9 +502,6 @@ local function loadGear()
 			C_Item.RequestLoadItemDataByID(id)
 		end
 	end
-	for _, link in ipairs(ns.bagGear()) do
-		C_Item.RequestLoadItemDataByID(link)
-	end
 end
 
 -- For the window only, as in chat this would be a line every step.
@@ -600,7 +597,11 @@ local function run(opts, quick)
 	-- An error here would otherwise leave busy set until a /reload.
 	local ok, e = pcall(function()
 		loadGear()
-		ns.loadItems(ctx.ids, ready, loading)
+		local items = ns.bagGear()
+		for _, id in ipairs(ctx.ids) do
+			items[#items + 1] = id
+		end
+		ns.loadItems(items, ready, loading)
 	end)
 	if not ok then
 		busy = false

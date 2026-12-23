@@ -31,6 +31,15 @@ NS.ui.net.scripts.OnClick(NS.ui.net) run()
 assert(planned()["Gnoll Casting Gloves"], "a changed bag went unnoticed")
 NS.ui.net:SetChecked(false)
 
+-- A plan waits for bag items to load, like the AH's.
+BAGS = { mockLink(GLOVES) }
+LOADING[GLOVES] = clock() + 2
+Auctionator.Database.db[tostring(GLOVES)], gloves = nil,
+	Auctionator.Database.db[tostring(GLOVES)]
+pb("all") run()
+assert(note() and not NS.ui.notes.text:find("didn't load"), NS.ui.notes.text)
+Auctionator.Database.db[tostring(GLOVES)] = gloves
+
 -- A staff above your level is only yours once Levels above reaches it.
 BAGS = { mockLink(STAFF) }
 pb("all") run()
