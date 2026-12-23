@@ -7,7 +7,7 @@
 
 local _, ns = ...
 
-local BUCKETS = 1000	-- budget resolution of the knapsack
+local BANDS = 1000	-- price bands the knapsack keeps a plan for
 local GEAR_TRIES = 100	-- 0.1 s waits for Pawn to read your gear
 local OVER_BUDGET = 5	-- out-of-budget items worth mentioning
 local NEAR_MAX = 8	-- near-vendor alternatives worth mentioning
@@ -200,55 +200,53 @@ local function frontier(options)
 	return kept
 end
 
--- The best gain within capacity c, adding at most one of the options.
--- They come cheapest first, so the first that doesn't fit ends the search.
-local function bestWith(best, options, weights, c)
-	local gain, pick = best[c], 0
-	for i, o in ipairs(options) do
-		local w = weights[i]
-		if w > c then
-			break
-		end
-		if best[c - w] + o.gain > gain then
-			gain, pick = best[c - w] + o.gain, i
-		end
-	end
-	return gain, pick
+local function beats(gain, plan)
+	return not plan or gain > plan.gain
 end
 
--- Each option's cost in buckets, rounded up so a plan never goes over.
-local function weigh(options, unit)
-	local weights = {}
-	for i, o in ipairs(options) do
-		weights[i] = math.ceil(o.cost / unit)
+-- Each plan so far with and without one of the options, cheapest first
+-- and dropping any that a cheaper one matches. Only the best plan in each
+-- price band is kept, which bounds how many the next group has to try.
+local function extend(plans, options, budget, band)
+	local best = {}
+	for _, plan in ipairs(plans) do
+		local at = math.floor(plan.cost / band)
+		if beats(plan.gain, best[at]) then
+			best[at] = plan
+		end
+		for _, o in ipairs(options) do
+			local cost, gain = plan.cost + o.cost, plan.gain + o.gain
+			if cost > budget then
+				break
+			end
+			at = math.floor(cost / band)
+			if beats(gain, best[at]) then
+				best[at] = { cost = cost, gain = gain, option = o,
+					from = plan }
+			end
+		end
 	end
-	return weights
+	local kept = {}
+	for at = 0, BANDS do
+		if best[at] and beats(best[at].gain, kept[#kept]) then
+			kept[#kept + 1] = best[at]
+		end
+	end
+	return kept
 end
 
 -- Multiple-choice knapsack: at most one option per group, total cost
 -- within budget, total gain as high as possible.
 local function knapsack(groups, budget)
-	local unit = math.max(1, math.ceil(budget / BUCKETS))
-	local cap = math.floor(budget / unit)
-	local best, picks, weights = {}, {}, {}
-	for c = 0, cap do
-		best[c] = 0
+	local band = math.max(1, budget / BANDS)
+	local plans = { { cost = 0, gain = 0 } }
+	for _, options in ipairs(groups) do
+		plans = extend(plans, options, budget, band)
 	end
-	for g, options in ipairs(groups) do
-		local w = weigh(options, unit)
-		local nextBest, pick = {}, {}
-		for c = 0, cap do
-			nextBest[c], pick[c] = bestWith(best, options, w, c)
-		end
-		best, picks[g], weights[g] = nextBest, pick, w
-	end
-	local chosen, c = {}, cap
-	for g = #groups, 1, -1 do
-		local i = picks[g][c]
-		if i > 0 then
-			chosen[#chosen + 1] = groups[g][i]
-			c = c - weights[g][i]
-		end
+	local chosen, plan = {}, plans[#plans]
+	while plan.option do
+		chosen[#chosen + 1] = plan.option
+		plan = plan.from
 	end
 	return chosen
 end
