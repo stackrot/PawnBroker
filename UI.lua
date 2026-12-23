@@ -162,7 +162,8 @@ local GREEN, WHITE = { 0.25, 1, 0.25 }, { 1, 1, 1 }
 local function fillOption(r, o, nearLimit)
 	r.option = o
 	r.title:SetText("")
-	r.icon:SetTexture(select(5, C_Item.GetItemInfoInstant(o.link)))
+	local icon = select(5, C_Item.GetItemInfoInstant(o.link))
+	r.icon:SetTexture(icon)
 	r.icon:Show()
 	local pct = o.beat > 0 and ns.percent(o) or "new"
 	r.cells.slot:SetText(o.group)
