@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- One scan is now enough. When Auctionator finishes a full scan, PawnBroker reads the price of each random-suffix version from it, for every level. Scan suffixes is still there to refresh prices between full scans.
+- Gear in your bags counts as yours. A plan doesn't buy it again, only buys what beats it, and tells you when something in your bags is better than what you wear.
+- Plans can buy both rings, both trinkets, or a one-hander and an off hand together. That includes a pair that only beats your two-hander when you use both.
+- If you show two or more scales in Pawn, a dropdown in the window picks which one to plan with. Each character keeps its own choice.
+- A unique item you already have isn't bought again.
+
 ## 0.1.2
 
 - Plans and suffix scans now wait for the game to load the items they need, and ask again for any it drops. Before, a plan could start with most of the AH missing and say hundreds of items "didn't load", and planning again didn't help.

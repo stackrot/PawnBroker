@@ -5,7 +5,8 @@ For World of Warcraft: Forever.
 
 ![The PawnBroker window in game, planning upgrades for a level 25 mage](docs/ingame.png)
 
-- Plans the upgrades that add the most Pawn score for the gold you have, at most one per slot
+- Plans the upgrades that add the most Pawn score for the gold you have, including pairs of rings or trinkets and a one-hander with an off hand
+- Counts the gear in your bags, so it doesn't buy what you already have
 - Shows each item's net cost: its AH price minus what a vendor pays for it
 - Lists upgrades that a vendor buys back for nearly what they cost
 - Plans by net cost when you'd rather count what you get back
@@ -16,7 +17,7 @@ It needs both and uses their data.
 
 ## Getting started
 
-You need [Pawn](https://www.curseforge.com/wow/addons/pawn) with one scale shown, and [Auctionator](https://www.curseforge.com/wow/addons/auctionator).
+You need [Pawn](https://www.curseforge.com/wow/addons/pawn) with at least one scale shown, and [Auctionator](https://www.curseforge.com/wow/addons/auctionator).
 Install [PawnBroker from CurseForge](https://www.curseforge.com/wow/addons/pawnbroker) with your addon manager, or unzip a release so the `PawnBroker` folder ends up in `World of Warcraft\_forever_\Interface\AddOns`.
 
 Run a full Auctionator scan at the AH, then type `/pb` anywhere.
@@ -33,7 +34,7 @@ Scan again every few days to keep the prices current.
 | `/pb net` | Plan by net cost instead of AH price |
 | `/pb near 10s` | Count a net cost of 10s or less as near vendor price (the default is 5s) |
 | `/pb near off` | Hide the near vendor price list |
-| `/pb scan` | Price random-suffix items (needs the AH open) |
+| `/pb scan` | Refresh random-suffix prices near your level (needs the AH open) |
 | `/pb stop` | Stop a suffix scan |
 
 Options combine, for example `/pb 1g net +1`.
@@ -42,7 +43,7 @@ Options combine, for example `/pb 1g net +1`.
 
 The window lists:
 
-- Buy: the upgrades to get, at most one per slot, within your budget
+- Buy: the upgrades to get within your budget
 - Better, but over budget: stronger items you can't afford yet
 - Near vendor price: upgrades that a vendor buys back for nearly what they cost
 
@@ -52,6 +53,7 @@ Each plan also fills the Auctionator shopping list "PawnBroker" with the items t
 
 The budget is the gold you carry unless you type one in, such as `1g50s`, or `all` for no limit.
 The Levels above box adds items you can't wear yet, so you can plan a few levels ahead.
+If you show two or more scales in Pawn, a dropdown picks which one to plan with, and each character keeps its own choice.
 
 ## Net cost and near vendor price
 
@@ -74,17 +76,21 @@ The plan's title gives both totals, and a note says when the items cost more up 
 ## Random-suffix items
 
 Auctionator keeps one price per item, the cheapest version, so it can't tell "Willow Vest of the Owl" from "Willow Vest of the Monkey".
-With the AH open, Scan suffixes looks up every random-suffix item from 10 levels below you to 5 above and saves the cheapest listing of each version for your realm and faction.
-Plans then price each version separately.
-The window asks for a new scan when the last one is over a day old or you've gained 3 levels since.
+When Auctionator finishes a full scan, PawnBroker reads the cheapest listing of each version from it and saves them for your realm and faction.
+Plans then price each version separately, and the window asks for a new scan once the prices are over a day old.
+
+To refresh them without a full scan, press Scan suffixes with the AH open.
+It looks up each random-suffix item from 10 levels below you to 5 above, so the window asks for another once you've gained 3 levels.
+You also need it if you've turned on Auctionator's replicate scan, which doesn't list the versions this way.
 
 ## How it plans
 
 PawnBroker only considers items your class can wear, at or below your level (or as many levels above it as you asked for), whose tooltips have no red text such as a profession requirement.
-It compares rings and trinkets with the weaker of the two you wear, and a two-hander with your main hand and off hand together.
-It skips off hands while you wear a two-hander and ignores gains under 0.5%, as Pawn does.
+It compares each item with the best you have for that slot, worn or in your bags, and ignores gains under 0.5%, as Pawn does.
+A ring or trinket goes up against the weaker of your best two, and a two-hander against your main hand and off hand together.
 
-From what's left it picks at most one item per slot, with the most total Pawn gain that fits the budget.
+From what's left it picks the buys with the most total Pawn gain that fit the budget: at most one item per slot, but both rings, both trinkets, or a one-hander and an off hand if that's better.
+When a pair replaces a two-hander, each of its rows shows the gain for both.
 
 ## Privacy and safety
 
@@ -93,7 +99,7 @@ It never sends chat or addon messages, so nothing leaves your game.
 It doesn't hook or replace any Blizzard code, secure frames or key bindings, and it never buys or posts anything on the AH.
 It writes to two places:
 
-- `PawnBrokerDB`, its saved variables: the window settings, the last plan, each character's last suffix scan, and the suffix price cache, which drops entries after 7 days
+- `PawnBrokerDB`, its saved variables: the window settings, the last plan, each character's last suffix scan and Pawn scale, and the suffix price cache, which drops entries after 7 days
 - the Auctionator shopping list named "PawnBroker", which each plan replaces
 
 Scan suffixes only runs when you start it.
@@ -101,8 +107,9 @@ It sends one AH search at a time and waits for the AH's throttle between them.
 
 ## Limits
 
-- A plan buys at most one ring, one trinket and one hand-held item. Plan again after equipping to fill the second ring or trinket slot.
-- It doesn't check unique-equipped items or weapon skills, beyond what turns tooltip text red.
+- It can't see your bank or mail, so collect what you've bought before planning again.
+- It doesn't buy two of the same item, even for two ring slots, or a version of a random-suffix item that you're selling yourself.
+- It doesn't check weapon skills, beyond what turns tooltip text red.
 - Prices are only as fresh as your last Auctionator scan.
 
 ## Reporting issues
