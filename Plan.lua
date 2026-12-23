@@ -24,6 +24,7 @@ local SLOTS = {
 ns.NOTHING = "Nothing in the scan beats your gear within budget."
 
 local busy = false
+local queued	-- the latest plan asked for while busy
 local last	-- the last full run's context, inputs and time
 
 -- Pawn's unenchanted score, the figure its own upgrade arrows compare.
@@ -553,9 +554,12 @@ local function replan(opts)
 	return true
 end
 
+-- A plan asked for while another is scoring runs in its place once the
+-- scores are in, from those scores if they still hold.
 local function run(opts, quick)
 	if busy then
-		return ns.status("still working on the last plan.")
+		queued = opts
+		return ns.status("still working on the last plan. This one is next.")
 	end
 	if quick and replan(opts) then
 		return
@@ -565,7 +569,7 @@ local function run(opts, quick)
 		return ns.status(err)
 	end
 	local key = inputs(opts)
-	busy = true
+	busy, queued = true, nil
 	ns.status(string.format("checking %d items...", #ctx.ids))
 	-- Gear and item data load side by side; scoring starts once both are.
 	local waiting = 2
@@ -577,6 +581,10 @@ local function run(opts, quick)
 		ns.each(ctx.ids, function(id) consider(ctx, id) end,
 			function()
 				last = { ctx = ctx, inputs = key, at = GetTime() }
+				if queued then
+					busy = false
+					return run(queued, true)
+				end
 				finish(ctx)
 			end,
 			function() busy = false end)
