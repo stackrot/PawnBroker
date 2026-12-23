@@ -2,7 +2,7 @@
 -- with a Pawn scale, compares it with what you own, and picks the
 -- buys with the largest total Pawn gain that fit the budget: at most one
 -- item a slot, with rings, trinkets and one-handers also bought in pairs. Random-suffix items are priced per version from
--- the /pb scan cache. Results go to the window, to an Auctionator
+-- the suffix cache. Results go to the window, to an Auctionator
 -- shopping list and, as plain text, to PawnBrokerDB.report.
 
 local _, ns = ...
@@ -108,6 +108,11 @@ local function consider(ctx, id)
 	end
 	if unique and ctx.base.ids[id] then
 		return
+	end
+	-- Plain armour looks like it's missing a suffix. Once every suffix on
+	-- the AH has been read, having none settles it.
+	if random == "guess" and not ns.variants(id) and ns.sawAllSuffixes() then
+		random = false
 	end
 	if random then
 		return offerVariants(ctx, id, unique, loc, level, sell or 0)
@@ -313,7 +318,7 @@ end
 
 local function suffixLine(ctx)
 	if ctx.unscanned > 0 then
-		return ctx.unscanned .. " random-suffix items for your level aren't priced yet. Scan suffixes with the AH open."
+		return ctx.unscanned .. " random-suffix items for your level aren't priced yet. Run a full Auctionator scan, or Scan suffixes, with the AH open."
 	end
 	local notice = ns.suffixNotice()
 	if notice or not ctx.suffixRead then

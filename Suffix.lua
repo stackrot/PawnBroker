@@ -1,10 +1,11 @@
 -- Random-suffix prices. Auctionator keeps one price per item ID, so "Willow
--- Vest" at 5s may be the Monkey version while the Owl one costs 40s. With
--- the AH open, /pb scan runs one sell search per random-suffix item in
--- your level range (a sell search returns every suffix with full links)
--- and caches the cheapest listing of each version, per realm and faction.
--- /pb plans from that cache, and both /pb and opening the AH ask for a
--- rescan when it gets old.
+-- Vest" at 5s may be the Monkey version while the Owl one costs 40s. The
+-- cheapest listing of each version is cached here, per realm and faction.
+-- Auctionator's own full scan fills the cache (Browse.lua). For prices
+-- between those, or versions it missed, /pb scan with the AH open runs one
+-- sell search per random-suffix item in your level range, which returns
+-- every suffix with full links. /pb plans from the cache, and both /pb and
+-- opening the AH ask for a scan when it gets old.
 
 local _, ns = ...
 
@@ -59,10 +60,18 @@ function ns.variants(id)
 	end
 end
 
+-- Whether every version on the AH was read in the last day, from a scan by
+-- Auctionator. A manual scan only covers levels near yours.
+function ns.sawAllSuffixes()
+	local last = scans()[ns.character()]
+	return last and last.browse
+		and time() - last.browse < STALE_HOURS * 3600 or false
+end
+
 -- Why the cache needs refreshing, or nil while it's fine.
 function ns.suffixNotice()
 	local last = scans()[ns.character()]
-	local how = " With the AH open, type /pb scan."
+	local how = " With the AH open, run a full Auctionator scan or type /pb scan."
 	if not last then
 		return "Random-suffix gear isn't priced yet." .. how
 	end
@@ -71,7 +80,7 @@ function ns.suffixNotice()
 		return "Random-suffix prices are " .. hours .. "h old." .. how
 	end
 	local gained = UnitLevel("player") - last.level
-	if gained >= LEVELS_PAST then
+	if gained >= LEVELS_PAST and not ns.sawAllSuffixes() then
 		return "You're " .. gained
 			.. " levels past the last suffix scan." .. how
 	end
@@ -122,11 +131,11 @@ local function addListing(byName, r)
 	end
 end
 
-local function readVariants(key)
+-- Caches the cheapest of each version among an item's listings, which are
+-- in the AH's search result format. Returns how many versions there are.
+function ns.saveListings(id, listings)
 	local byName = {}
-	local n = C_AuctionHouse.GetNumItemSearchResults(key)
-	for i = 1, math.min(n, MAX_RESULTS) do
-		local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
+	for _, r in ipairs(listings) do
 		addListing(byName, r)
 	end
 	local variants = {}
@@ -134,7 +143,26 @@ local function readVariants(key)
 		variants[#variants + 1] = v
 	end
 	table.sort(variants, function(a, b) return a.price < b.price end)
-	return variants
+	cache()[id] = { time = time(), variants = variants }
+	stamp = stamp + 1
+	return #variants
+end
+
+-- Records this character's last scan. browse is when every version in an
+-- Auctionator scan was last read. The counts are only there to look at
+-- when a scan goes wrong.
+function ns.recordScan(result)
+	result.time, result.level = time(), UnitLevel("player")
+	scans()[ns.character()] = result
+end
+
+local function readListings(key)
+	local listings = {}
+	local n = C_AuctionHouse.GetNumItemSearchResults(key)
+	for i = 1, math.min(n, MAX_RESULTS) do
+		listings[#listings + 1] = C_AuctionHouse.GetItemSearchResultInfo(key, i)
+	end
+	return listings
 end
 
 local send, advance, guarded, missed
@@ -289,11 +317,9 @@ end
 local function complete(s)
 	scan = nil
 	if s.unloaded == 0 and s.failed == 0 then
-		scans()[ns.character()] = {
-			time = time(), level = UnitLevel("player"),
-			items = #s.ids, versions = s.found, empty = s.empty,
-			failed = s.failed,
-		}
+		ns.recordScan({ items = #s.ids, versions = s.found,
+			empty = s.empty, failed = s.failed,
+			browse = (scans()[ns.character()] or {}).browse })
 	end
 	changed()
 	if ns.ui and ns.ui:IsShown() then
@@ -346,11 +372,9 @@ function advance(s)
 end
 
 local function save(s)
-	local variants = readVariants(s.key)
-	cache()[s.key.itemID] = { time = time(), variants = variants }
-	stamp = stamp + 1
-	s.found = s.found + #variants
-	if #variants == 0 then
+	local versions = ns.saveListings(s.key.itemID, readListings(s.key))
+	s.found = s.found + versions
+	if versions == 0 then
 		s.empty = s.empty + 1
 	end
 	advance(s)

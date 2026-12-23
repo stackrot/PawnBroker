@@ -150,6 +150,7 @@ local function clean(db)
 	end
 	filter(db.scans or {}, function(s)
 		return type(s) == "table" and isNumber(s.time) and isNumber(s.level)
+			and (s.browse == nil or isNumber(s.browse))
 	end)
 	filter(db.scales or {}, function(name)
 		return type(name) == "string"
@@ -336,7 +337,8 @@ end
 -- Returns random, unusable, unique: values rather than a table, as this
 -- runs for every item a plan scores.
 -- random: the stats come from a suffix, so Auctionator's one price per
--- item says nothing about any particular version.
+-- item says nothing about any particular version. It's "guess" when only
+-- the lack of stats says so.
 -- unusable: red tooltip text such as a profession requirement or an
 -- untrained weapon. The level line is left to the level filters.
 -- unique: you can only have, or only wear, one.
@@ -356,7 +358,7 @@ function ns.verdict(link, quality)
 		end
 	end
 	if quality == 2 and not random then
-		random = bare(link)
+		random = bare(link) and "guess"
 	end
 	return random, unusable, unique
 end
@@ -414,11 +416,12 @@ local function fullScanAge()
 	return day(time()) - day(last)
 end
 
--- Auctionator's age in days for gear the class can wear, else nil.
-local function gearAge(id, rules)
-	local _, _, _, loc, _, class, sub = C_Item.GetItemInfoInstant(id)
-	if ns.GROUPS[loc] and wearable(rules, loc, class, sub) then
-		return Auctionator.API.v1.GetAuctionAgeByItemID(ns.ADDON, id)
+-- A function that says whether an item ID is gear the class can wear.
+function ns.wearer(scale)
+	local rules = wearRules(scale)
+	return function(id)
+		local _, _, _, loc, _, class, sub = C_Item.GetItemInfoInstant(id)
+		return ns.GROUPS[loc] and wearable(rules, loc, class, sub)
 	end
 end
 
@@ -449,11 +452,12 @@ end
 
 -- Items the class can wear seen in or since that scan, and its age.
 function ns.freshItems(db, scale)
-	local rules = wearRules(scale)
+	local wears = ns.wearer(scale)
 	local ids, ages = {}, {}
 	for key in pairs(db) do
 		local id = tonumber(key)
-		local age = id and gearAge(id, rules)
+		local age = id and wears(id)
+			and Auctionator.API.v1.GetAuctionAgeByItemID(ns.ADDON, id)
 		if age then
 			ids[#ids + 1] = id
 			ages[#ages + 1] = age

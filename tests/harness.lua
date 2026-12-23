@@ -124,11 +124,14 @@ local SUFFIX = {
 	{ "of Intellect", function(k) return { INTELLECT = k + 1 } end },
 	{ "of the Monkey", function(k) return { AGILITY = k, STAMINA = k } end },
 }
-local function isRandom(m)
+local function hasVersions(m)
 	for k in pairs(m.stats) do
 		if k ~= "ARMOR" and not k:find("RESIST") and k ~= "DAMAGE_PER_SECOND" then return false end
 	end
-	return not m.loc:find("WEAPON") and m.loc ~= "INVTYPE_RANGEDRIGHT" and m.loc ~= "INVTYPE_BODY"
+	return true
+end
+local function isRandom(m)
+	return hasVersions(m) and not m.loc:find("WEAPON") and m.loc ~= "INVTYPE_RANGEDRIGHT" and m.loc ~= "INVTYPE_BODY"
 end
 local function statsOf(link)
 	local m = MOCK[idOf(link)]
@@ -281,9 +284,17 @@ Auctionator = { Database = { db = DB }, API = { v1 = {
 	end,
 } } }
 
+-- Auctionator's message bus, which hands a finished scan's rows on.
+local listeners = {}
+Auctionator.IncrementalScan = { Events = { ScanComplete = "scan_complete" } }
+Auctionator.EventBus = { Register = function(_, listener, names)
+	for _, name in ipairs(names) do listeners[name] = listener end
+end }
+
 -- auction house
 local busyUntil, keyLoaded, results, sends = -1, {}, {}, 0
 STATS = { sends = 0, more = 0, dropped = 0 }
+NO_SAMPLE = {}
 SENT = {}	-- item IDs searched for, in order
 local function listings(id)
 	local m = MOCK[id]
@@ -298,6 +309,32 @@ local function listings(id)
 	table.sort(out, function(a, b) return a.buyoutAmount < b.buyoutAmount end)
 	return out
 end
+-- A full Auctionator scan: a row per version of each item with its lowest
+-- price, or one row per item with NO_SUFFIX_KEYS. PLAIN[id]: it has none.
+PLAIN = {}
+function browseScan()
+	local rows = {}
+	for id, m in pairs(MOCK) do
+		local bySuffix = {}
+		local split = hasVersions(m) and not PLAIN[id] and not NO_SUFFIX_KEYS
+		for _, l in ipairs(split and listings(id) or {}) do
+			local suf = sufOf(l.itemLink)
+			local row = bySuffix[suf]
+			if row and not l.containsOwnerItem then
+				row.totalQuantity = row.totalQuantity + 1
+				row.minPrice = math.min(row.minPrice, l.buyoutAmount)
+			elseif not l.containsOwnerItem then
+				bySuffix[suf] = { itemKey = { itemID = id, itemLevel = 0, itemSuffix = suf, battlePetSpeciesID = 0 }, minPrice = l.buyoutAmount, totalQuantity = 1 }
+				rows[#rows + 1] = bySuffix[suf]
+			end
+		end
+		if not split then
+			rows[#rows + 1] = { itemKey = { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }, minPrice = m.m, totalQuantity = 1 }
+		end
+	end
+	listeners.scan_complete:ReceiveEvent("scan_complete", rows)
+	return rows
+end
 local dropped = {}
 -- Like the client, the AH announces a loaded item key, a free throttle and
 -- a dropped message with events, unless NO_AH_EVENTS.
@@ -307,6 +344,12 @@ local function announce(delay, e, ...)
 	C_Timer.After(delay, function() fire(e, unpack(args)) end)
 end
 C_AuctionHouse = {
+	-- NO_SAMPLE[id]: no link for the item's rows until that clock time.
+	GetItemKeySampleLink = function(key)
+		local at = NO_SAMPLE[key.itemID]
+		if at and now < at then return nil end
+		return key.itemSuffix > 0 and vlink(key.itemID, key.itemSuffix) or mockLink(key.itemID)
+	end,
 	MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,
 	-- An item key loads 0.15 s after it's first asked for.
 	GetItemKeyInfo = function(key)
@@ -361,7 +404,7 @@ end
 SlashCmdList = {}
 local ns = {}
 NS = ns
-for _, f in ipairs({ "Core.lua", "Suffix.lua", "Gear.lua", "Plan.lua", "UI.lua", "Main.lua" }) do
+for _, f in ipairs({ "Core.lua", "Suffix.lua", "Browse.lua", "Gear.lua", "Plan.lua", "UI.lua", "Main.lua" }) do
 	local c = assert(loadfile(arg[3] .. "/" .. f))
 	c("PawnBroker", ns)
 end
