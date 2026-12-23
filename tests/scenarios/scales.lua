@@ -35,8 +35,12 @@ UnitName = function() return "Alt" end
 assert(NS.pickScale() == FIRE)
 UnitName = name
 
--- A picked scale that's hidden in Pawn gives way to one that isn't.
+-- Hiding the picked scale in Pawn moves the dropdown to the one in use.
+PawnCommon.Scales.Third = { Values = {} }
 PawnIsScaleVisible = function(s) return s ~= HEAL end
+pb("all") run()
+assert(NS.ui.scale.shown and NS.ui.scale.menu[1].picked, "stale dropdown")
+PawnCommon.Scales.Third = nil
 pb("all") run()
 assert(used == FIRE and not NS.ui.scale.shown, used)
 

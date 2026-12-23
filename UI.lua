@@ -229,10 +229,11 @@ local function scalePicker()
 	end
 	local function pick(name)
 		ns.setScale(name)
-		f:Plan(nil, true)
+		-- Once the menu is done with the click, as planning rebuilds it.
+		C_Timer.After(0, function() f:Plan(nil, true) end)
 	end
 	-- Hidden first, as the menu is filled at once while it's showing and
-	-- Pawn has no scales yet. After that it's filled each time it opens.
+	-- Pawn has no scales yet.
 	f.scale:Hide()
 	f.scale:SetupMenu(function(_, root)
 		for _, name in ipairs(ns.scales()) do
@@ -378,7 +379,12 @@ end
 
 -- Scan button: "Stop scan" while one runs, usable only with the AH open.
 function methods:Refresh()
-	self.scale:SetShown(not ns.missing() and #ns.scales() > 1)
+	local choice = not ns.missing() and #ns.scales() > 1
+	self.scale:SetShown(choice)
+	-- The scales shown in Pawn may have changed, and this shows the name.
+	if choice then
+		self.scale:GenerateMenu()
+	end
 	local scanning = ns.scanning()
 	self.scanButton:SetText(scanning and "Stop scan" or "Scan suffixes")
 	self.scanButton:SetEnabled(scanning or ns.ahOpen())
