@@ -534,8 +534,13 @@ end
 -- What scoring depends on apart from prices. A change here means
 -- scoring again rather than re-planning from the last run.
 local function inputs(opts)
-	local parts = { UnitLevel("player"), opts.ahead, ns.pickScale() or "",
+	local scale = ns.pickScale()
+	local parts = { UnitLevel("player"), opts.ahead, scale or "",
 		ns.suffixStamp(), ns.lastFullScan() }
+	local values = scale and PawnCommon.Scales[scale].Values or {}
+	for stat, value in pairs(values) do
+		parts[#parts + 1] = stat .. "=" .. tostring(value)
+	end
 	for slot = 1, 18 do
 		parts[#parts + 1] = GetInventoryItemLink("player", slot) or ""
 	end

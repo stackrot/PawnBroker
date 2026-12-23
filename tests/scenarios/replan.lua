@@ -36,3 +36,10 @@ advanceClock(300)
 NS.ui.budget.scripts.OnEnterPressed(NS.ui.budget)
 run()
 assert(TOOLTIPS > before, "a five-minute-old run was reused")
+
+-- Or new weights in the Pawn scale.
+before = TOOLTIPS
+PawnCommon.Scales[NS.pickScale()].Values.Intellect = 2
+NS.ui.net.scripts.OnClick(NS.ui.net)
+run()
+assert(TOOLTIPS > before, "old weights' scores were reused")
