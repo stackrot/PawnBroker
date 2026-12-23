@@ -37,7 +37,7 @@ local function slotScore(slot, scale)
 end
 
 -- Which hands an item of this equip location can go in.
-local function hands(loc)
+function ns.hands(loc)
 	return {
 		main = loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONMAINHAND",
 		off = ns.OFF_HAND[loc]
@@ -48,7 +48,7 @@ end
 
 -- The same for what's in your hands, which goes where it already is.
 local function wornHands(slot, link)
-	local hold = hands(select(4, C_Item.GetItemInfoInstant(link)))
+	local hold = ns.hands(select(4, C_Item.GetItemInfoInstant(link)))
 	if slot == OFF then
 		hold.off = true
 	elseif not hold.two then
@@ -62,14 +62,15 @@ local function add(base, group, value, link, bag, hold)
 	if hold then
 		piece.main, piece.off, piece.two = hold.main, hold.off, hold.two
 	end
+	base.ids[C_Item.GetItemInfoInstant(link)] = true
 	base.owned[group] = base.owned[group] or {}
 	table.insert(base.owned[group], piece)
 end
 
 -- The gear you wear. A slot Pawn can't read counts as empty and its item
--- goes in unread.
+-- goes in unread. ids holds the item ID of everything you own.
 function ns.readWorn(scale)
-	local base = { unread = {}, owned = {} }
+	local base = { unread = {}, owned = {}, ids = {} }
 	for slot, group in pairs(WORN) do
 		local link = GetInventoryItemLink("player", slot)
 		local value = link and slotScore(slot, scale)
@@ -114,7 +115,7 @@ function ns.addBagged(base, link, scale, maxLevel)
 	if item and PawnIsArmorBestTypeForPlayer(item) then
 		local group = ns.GROUPS[loc]
 		add(base, group, ns.score(item, scale), link, true,
-			group == "Weapon" and hands(loc))
+			group == "Weapon" and ns.hands(loc))
 	end
 	return true
 end
@@ -152,8 +153,9 @@ local function bestHeld(pieces)
 		end
 		alone = alone and not (a.two or a.main)
 	end
-	for _, a in ipairs(alone and pieces or {}) do
-		try(pair, a)
+	-- Pieces come best first, and only off hands are left.
+	if alone and pieces[1] then
+		pair.value, pair[2] = pieces[1].value, pieces[1]
 	end
 	return pair.value >= best.value and pair or best
 end
@@ -212,15 +214,105 @@ end
 
 -- What buying an item of this equip location, worth value, adds to what
 -- you own, and the value of what it replaces. nil when it can't be used
--- with your weapons.
+-- with your weapons on its own.
 function ns.gain(base, loc, value)
 	local group = ns.GROUPS[loc]
 	if group ~= "Weapon" then
 		local beat = slotValue(base, group, ns.PAIRED[group] and 2 or 1)
 		return value - beat, beat
 	end
-	local held = heldWith(base, hands(loc), value)
+	local held = heldWith(base, ns.hands(loc), value)
 	if held then
 		return held - base.held, base.held - (held - value)
 	end
+end
+
+-- Whether an item could still be half of a pair that beats what you own.
+-- It can't when you own something as good for the same hand.
+function ns.couldPair(base, loc, value)
+	local group = ns.GROUPS[loc]
+	if group ~= "Weapon" then
+		return ns.PAIRED[group] and value > slotValue(base, group, 2)
+	end
+	local hold = ns.hands(loc)
+	local main, off = base.main or 0, base.off or 0
+	if CanDualWield() then
+		main, off = math.min(main, off), math.min(main, off)
+	end
+	return (hold.main and value > main or hold.off and value > off) or false
+end
+
+local function together(a, b)
+	return a ~= b and not (a.unique and a.id == b.id)
+end
+
+-- The items worth pairing: cheapest first, without any that two cheaper
+-- ones match, since one of those would do better in its place. The two
+-- have to go together, or neither might fit beside the item's partner.
+local function worthPairing(items, hand)
+	local kept, first, second = {}, nil, nil
+	for _, o in ipairs(items) do
+		if (not hand or o.hold[hand])
+				and not (second and o.value <= second.value) then
+			kept[#kept + 1] = o
+			if first and not together(first, o) then
+				first = o.value > first.value and o or first
+			elseif first and o.value <= first.value then
+				second = o
+			else
+				first, second = o, first
+			end
+		end
+	end
+	return kept
+end
+
+-- Two bought items as one option. Each row shows its own gain over the
+-- slot it fills. A pair that replaces a two-hander has only a joint gain,
+-- so both rows show that and name the other in with.
+local function pairOption(a, b, beats, held)
+	local gain = a.value + b.value - held
+	local function row(o, other, beat)
+		local copy = { item = o }
+		for k, v in pairs(o) do
+			copy[k] = v
+		end
+		copy.gain, copy.beat = beat and o.value - beat or gain, beat or held
+		copy.with = not beat and other.name or nil
+		return copy
+	end
+	local apart = beats and a.value > beats[1] and b.value > beats[2]
+	return { cost = a.cost + b.cost, gain = gain, beat = held, rows = {
+		row(a, b, apart and beats[1]), row(b, a, apart and beats[2]) } }
+end
+
+-- Every two items from a group worth buying together. items come cheapest
+-- first, each with its cost.
+function ns.pairOptions(base, group, items)
+	local mains, offs, held, beats
+	if group == "Weapon" then
+		mains, offs = worthPairing(items, "main"), worthPairing(items, "off")
+		local set = base.slots.Weapon
+		held = base.held
+		beats = not (set and set[1] and set[1].two)
+			and { slotValue(base, group, 1), slotValue(base, group, 2) }
+	else
+		mains = worthPairing(items)
+		offs = mains
+		beats = { slotValue(base, group, 1), slotValue(base, group, 2) }
+		held = beats[1] + beats[2]
+	end
+	local options = {}
+	for i, a in ipairs(mains) do
+		for j, b in ipairs(offs) do
+			-- Rings and trinkets come from one list: take each two once,
+			-- the better one first.
+			local once = mains ~= offs or (a.value > b.value
+				or (a.value == b.value and i < j))
+			if once and together(a, b) and a.value + b.value > held * 1.005 then
+				options[#options + 1] = pairOption(a, b, beats, held)
+			end
+		end
+	end
+	return options
 end

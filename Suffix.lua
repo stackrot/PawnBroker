@@ -380,33 +380,19 @@ local function onResults(itemKey)
 	await(s)
 end
 
--- 1 for items a plan can use now, 2 for off hands a two-hander rules
--- out, 3 for items above your level plus Levels above.
-local function rank(id, maxLevel, twoHanded)
-	local level = select(5, C_Item.GetItemInfo(id)) or 0
-	if level > maxLevel then
-		return 3, level
-	end
-	local loc = select(4, C_Item.GetItemInfoInstant(id))
-	if twoHanded and ns.OFF_HAND[loc] then
-		return 2, level
-	end
-	return 1, level
-end
-
--- Best rank first, then closest to your level, so a scan stopped early
--- has already priced the items that matter most.
+-- Items a plan can use now come before those above your level plus Levels
+-- above, each closest to your level first, so a scan stopped early has
+-- already priced the items that matter most.
 local function order(ids)
 	local ahead = tonumber((ns.db().ui or {}).ahead) or 0
 	local maxLevel = UnitLevel("player") + ahead
-	local twoHanded = ns.twoHanded()
-	local ranks, levels = {}, {}
+	local levels = {}
 	for _, id in ipairs(ids) do
-		ranks[id], levels[id] = rank(id, maxLevel, twoHanded)
+		levels[id] = select(5, C_Item.GetItemInfo(id)) or 0
 	end
 	table.sort(ids, function(a, b)
-		if ranks[a] ~= ranks[b] then
-			return ranks[a] < ranks[b]
+		if (levels[a] > maxLevel) ~= (levels[b] > maxLevel) then
+			return levels[a] <= maxLevel
 		end
 		if levels[a] ~= levels[b] then
 			return levels[a] > levels[b]

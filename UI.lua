@@ -93,6 +93,10 @@ local function rowEnter(row)
 		GameTooltip:AddLine(string.format("Vendors for %s, so it costs %s once you sell it on.", ns.coins(o.vendor),
 			ns.netText(o, ns.coins)), 1, 1, 1, true)
 	end
+	if o.with then
+		GameTooltip:AddLine("Goes with " .. o.with .. ". The gain is for both.",
+			1, 1, 1, true)
+	end
 	GameTooltip:AddLine("Click to search the AH, shift-click to link.",
 		0.6, 0.6, 0.6)
 	GameTooltip:Show()
@@ -165,7 +169,7 @@ local function fillOption(r, o, nearLimit)
 	local icon = select(5, C_Item.GetItemInfoInstant(o.link))
 	r.icon:SetTexture(icon)
 	r.icon:Show()
-	local pct = o.beat > 0 and ns.percent(o) or "new"
+	local pct = o.with and "pair" or o.beat > 0 and ns.percent(o) or "new"
 	r.cells.slot:SetText(o.group)
 	r.cells.item:SetText(o.link)
 	r.cells.price:SetText(ns.coins(o.price))

@@ -1,7 +1,7 @@
 -- The planner: scores every wearable item in the latest Auctionator scan
--- with Pawn's visible scale, compares it with what is equipped, and picks
--- the buys (at most one per slot group) with the largest total Pawn gain
--- that fit the budget. Random-suffix items are priced per version from
+-- with Pawn's visible scale, compares it with what you own, and picks the
+-- buys with the largest total Pawn gain that fit the budget: at most one
+-- item a slot, with rings, trinkets and one-handers also bought in pairs. Random-suffix items are priced per version from
 -- the /pb scan cache. Results go to the window, to an Auctionator
 -- shopping list and, as plain text, to PawnBrokerDB.report.
 
@@ -24,9 +24,10 @@ local function count(ctx, why)
 	ctx.skipped[why] = (ctx.skipped[why] or 0) + 1
 end
 
--- How much link adds to what you own by Pawn's score and the value of what
--- it replaces, or nil when that's no upgrade. Most items aren't, so this
--- runs before their option is built.
+-- Pawn's score for link, how much it adds to what you own and the value of
+-- what it replaces. The last two are nil when it only helps as half of a
+-- pair, and all three when it can't help at all. That's most items, so
+-- this runs before anything is built for them.
 local function upgrade(ctx, link, loc)
 	local item = PawnGetItemData(link)
 	if not item then
@@ -39,18 +40,23 @@ local function upgrade(ctx, link, loc)
 	if not PawnIsArmorBestTypeForPlayer(item) then
 		return nil
 	end
-	local gain, beat = ns.gain(ctx.base, loc, ns.score(item, ctx.scale))
+	local value = ns.score(item, ctx.scale)
+	local gain, beat = ns.gain(ctx.base, loc, value)
 	-- Pawn ignores anything less than half a percent better.
 	if gain and gain > 0 and gain > beat * 0.005 then
-		return gain, beat
+		return value, gain, beat
+	end
+	if ns.couldPair(ctx.base, loc, value) then
+		return value
 	end
 end
 
--- Adds o (name, link, search, price, vendor, listed) as an option worth
--- gain over beat. Its net cost is what it costs once it's sold back to a
--- vendor.
-local function offer(ctx, o, loc, level, gain, beat)
-	o.gain, o.beat, o.level, o.group = gain, beat, level, ns.GROUPS[loc]
+-- Adds o (id, unique, level, name, link, search, price, vendor, listed) as
+-- an item worth buying, given what upgrade said of it. Its net cost is what
+-- it costs once it's sold back to a vendor.
+local function offer(ctx, o, loc, value, gain, beat)
+	o.value, o.gain, o.beat, o.group = value, gain, beat, ns.GROUPS[loc]
+	o.hold = o.group == "Weapon" and ns.hands(loc) or nil
 	o.net = o.price - o.vendor
 	ctx.groups[o.group] = ctx.groups[o.group] or {}
 	table.insert(ctx.groups[o.group], o)
@@ -63,7 +69,7 @@ end
 
 -- Each cached version of a random-suffix item is its own option. The
 -- shopping list searches the base name, which finds every version.
-local function offerVariants(ctx, id, loc, level, vendor)
+local function offerVariants(ctx, id, unique, loc, level, vendor)
 	local variants, read = ns.variants(id)
 	if not variants then
 		if inScanRange(ctx, level) then
@@ -74,13 +80,14 @@ local function offerVariants(ctx, id, loc, level, vendor)
 	ctx.suffixRead = math.min(ctx.suffixRead or read, read)
 	local base = C_Item.GetItemInfo(id)
 	for _, v in ipairs(variants) do
-		local gain, beat = upgrade(ctx, v.link, loc)
-		if gain then
+		local value, gain, beat = upgrade(ctx, v.link, loc)
+		if value then
 			offer(ctx, {
+				id = id, unique = unique, level = level,
 				name = v.link:match("%[(.-)%]") or base, link = v.link,
 				search = base, price = v.price, vendor = vendor,
 				listed = v.count,
-			}, loc, level, gain, beat)
+			}, loc, value, gain, beat)
 		end
 	end
 end
@@ -95,24 +102,28 @@ local function consider(ctx, id)
 	if level > ctx.maxLevel then
 		return
 	end
-	local random, unusable = ns.verdict(link, quality)
+	local random, unusable, unique = ns.verdict(link, quality)
 	if unusable then
 		return count(ctx, "unusable")
 	end
+	if unique and ctx.base.ids[id] then
+		return
+	end
 	if random then
-		return offerVariants(ctx, id, loc, level, sell or 0)
+		return offerVariants(ctx, id, unique, loc, level, sell or 0)
 	end
 	local price = Auctionator.API.v1.GetAuctionPriceByItemID(ns.ADDON, id)
 	if not price then
 		return
 	end
-	local gain, beat = upgrade(ctx, link, loc)
-	if gain then
+	local value, gain, beat = upgrade(ctx, link, loc)
+	if value then
 		offer(ctx, {
+			id = id, unique = unique, level = level,
 			name = name, link = link, search = '"' .. name .. '"',
 			price = price, vendor = sell or 0,
 			listed = ns.listed(ctx.db, id),
-		}, loc, level, gain, beat)
+		}, loc, value, gain, beat)
 	end
 end
 
@@ -195,43 +206,38 @@ local function strongest(groups)
 	return chosen
 end
 
--- The strongest item per group when it beats what the plan bought there.
-local function overBudget(groups, chosen)
-	local picked, over = {}, {}
-	for _, o in ipairs(chosen) do
-		picked[o.group] = o
-	end
-	for _, best in ipairs(strongest(groups)) do
-		if best ~= picked[best.group] then
-			over[#over + 1] = best
+-- The items of the strongest option per group that the plan didn't take,
+-- without any it buys anyway.
+local function overBudget(groups, taken)
+	local best, over = strongest(groups), {}
+	table.sort(best, function(a, b) return a.gain > b.gain end)
+	for _, option in ipairs(best) do
+		for _, row in ipairs(option.rows) do
+			if not taken[row.item or row] and #over < OVER_BUDGET then
+				over[#over + 1] = row
+			end
 		end
-	end
-	table.sort(over, function(a, b) return a.gain > b.gain end)
-	for i = #over, OVER_BUDGET + 1, -1 do
-		over[i] = nil
 	end
 	return over
 end
 
 -- Upgrades within the budget that cost at most ctx.near once sold to a
 -- vendor: the best one per slot group, unless the plan already buys it.
-local function nearVendor(ctx, chosen)
+local function nearVendor(ctx, taken)
 	if not ctx.near then
 		return {}
 	end
-	local picked, near = {}, {}
-	for _, o in ipairs(chosen) do
-		picked[o.group] = o
-	end
-	for group, options in pairs(ctx.groups) do
+	local near = {}
+	for _, items in pairs(ctx.groups) do
 		local best
-		for _, o in ipairs(options) do
-			if o.net <= ctx.near and (not ctx.budget or o.cost <= ctx.budget)
+		for _, o in ipairs(items) do
+			if o.gain and o.net <= ctx.near
+					and (not ctx.budget or o.cost <= ctx.budget)
 					and (not best or o.gain > best.gain) then
 				best = o
 			end
 		end
-		if best and best ~= picked[group] then
+		if best and not taken[best] then
 			near[#near + 1] = best
 		end
 	end
@@ -251,10 +257,10 @@ function ns.percent(o)
 end
 
 local function describe(o)
-	return string.format("%s: %s %s, net %s, +%.1f Pawn (%s), req %d%s",
+	local gain = o.with and ("with " .. o.with) or ("(" .. ns.percent(o) .. ")")
+	return string.format("%s: %s %s, net %s, +%.1f Pawn %s, req %d%s",
 		o.group, o.name, ns.money(o.price), ns.netText(o, ns.money), o.gain,
-		ns.percent(o), o.level,
-		o.listed and (", " .. o.listed .. " listed") or "")
+		gain, o.level, o.listed and (", " .. o.listed .. " listed") or "")
 end
 
 local function header(ctx)
@@ -377,14 +383,19 @@ local function plainLines(r)
 	return out
 end
 
-local function report(ctx, chosen, over)
-	local r = { header = header(ctx), chosen = chosen, over = over,
-		near = nearVendor(ctx, chosen), nearLimit = ctx.near,
+local function report(ctx, groups, options)
+	local r = { header = header(ctx), chosen = {}, nearLimit = ctx.near,
 		byNet = ctx.net, notes = {}, total = 0, net = 0, gain = 0 }
-	for _, o in ipairs(chosen) do
-		r.total, r.net = r.total + o.price, r.net + o.net
-		r.gain = r.gain + o.gain
+	local taken = {}
+	for _, option in ipairs(options) do
+		r.gain = r.gain + option.gain
+		for _, o in ipairs(option.rows) do
+			r.chosen[#r.chosen + 1] = o
+			taken[o.item or o] = true
+			r.total, r.net = r.total + o.price, r.net + o.net
+		end
 	end
+	r.over, r.near = overBudget(groups, taken), nearVendor(ctx, taken)
 	local function note(text)
 		r.notes[#r.notes + 1] = text
 	end
@@ -396,8 +407,8 @@ local function report(ctx, chosen, over)
 	note(bagLine(ctx.base))
 	note(suffixLine(ctx))
 	note(skippedLine(ctx.skipped))
-	if #chosen > 0 then
-		shoppingList(chosen)
+	if #r.chosen > 0 then
+		shoppingList(r.chosen)
 		note('Auctionator shopping list "' .. ns.ADDON .. '" updated.')
 	end
 	ns.db().report = { time = date("%Y-%m-%d %H:%M"),
@@ -405,19 +416,41 @@ local function report(ctx, chosen, over)
 	ns.ui:ShowPlan(r)
 end
 
+-- What a plan could buy from one group: each upgrade by itself, and every
+-- two worth wearing together.
+local function optionsFor(ctx, group, items)
+	table.sort(items, function(a, b)
+		if a.cost ~= b.cost then
+			return a.cost < b.cost
+		end
+		return a.value > b.value
+	end)
+	local options = {}
+	if group == "Weapon" or ns.PAIRED[group] then
+		options = ns.pairOptions(ctx.base, group, items)
+	end
+	for _, o in ipairs(items) do
+		if o.gain then
+			options[#options + 1] = { cost = o.cost, gain = o.gain,
+				rows = { o } }
+		end
+	end
+	return frontier(options)
+end
+
 local function finish(ctx)
 	busy = false
 	local groups = {}
-	for _, options in pairs(ctx.groups) do
-		for _, o in ipairs(options) do
+	for group, items in pairs(ctx.groups) do
+		for _, o in ipairs(items) do
 			o.cost = ctx.net and math.max(0, o.net) or o.price
 		end
-		groups[#groups + 1] = frontier(options)
+		groups[#groups + 1] = optionsFor(ctx, group, items)
 	end
 	local chosen = ctx.budget and knapsack(groups, ctx.budget)
 		or strongest(groups)
 	table.sort(chosen, function(a, b) return a.gain > b.gain end)
-	report(ctx, chosen, overBudget(groups, chosen))
+	report(ctx, groups, chosen)
 end
 
 -- Builds the run's context, or returns nil and the reason it can't start.

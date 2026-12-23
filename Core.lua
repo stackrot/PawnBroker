@@ -12,9 +12,9 @@ local PREFIX = "|cff33ff99PawnBroker|r: "
 local STALL = 3	-- seconds with no item data arriving before giving up
 local ASK_EVERY = 0.4	-- seconds between requests for items still missing
 
--- Rings and trinkets compete with the weaker of their two slots, and all
--- hand-held items share one group, so a plan never buys two things that
--- can't be worn together.
+-- A plan picks one option a group: an item, or two that go together, for
+-- rings, trinkets and what you hold. So it never buys two things that can't
+-- be worn at once.
 ns.GROUPS = {
 	INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck",
 	INVTYPE_SHOULDER = "Shoulder", INVTYPE_CLOAK = "Back",
@@ -29,17 +29,11 @@ ns.GROUPS = {
 	INVTYPE_THROWN = "Ranged",
 }
 
--- Hand-held items that go beside a one-hander, never a two-hander.
+-- Items for the off hand, which go beside a one-hander.
 ns.OFF_HAND = {
 	INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true,
 	INVTYPE_HOLDABLE = true,
 }
-
-function ns.twoHanded()
-	local link = GetInventoryItemLink("player", 16)
-	local loc = link and select(4, C_Item.GetItemInfoInstant(link))
-	return loc == "INVTYPE_2HWEAPON"
-end
 
 -- Red tooltip text that doesn't mean "can't use".
 local HARMLESS_RED = {}
@@ -313,20 +307,24 @@ local function redLine(i, line)
 	return red(line.rightColor)
 end
 
--- Returns random, unusable: two values rather than a table, as this runs
--- for every item a plan scores.
+-- Returns random, unusable, unique: values rather than a table, as this
+-- runs for every item a plan scores.
 -- random: the stats come from a suffix, so Auctionator's one price per
 -- item says nothing about any particular version.
 -- unusable: red tooltip text such as a profession requirement or an
 -- untrained weapon. The level line is left to the level filters.
+-- unique: you can only have, or only wear, one.
 function ns.verdict(link, quality)
-	local random, unusable = false, false
+	local random, unusable, unique = false, false, false
 	local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink(link)
 	for i, line in ipairs(tip and tip.lines or {}) do
 		local text = (line.leftText or ""):lower()
 		if line.leftText == ITEM_RANDOM_ENCHANT
 				or text:find("random enchant") then
 			random = true
+		elseif line.leftText == ITEM_UNIQUE
+				or line.leftText == ITEM_UNIQUE_EQUIPPABLE then
+			unique = true
 		elseif redLine(i, line) then
 			unusable = true
 		end
@@ -334,7 +332,7 @@ function ns.verdict(link, quality)
 	if quality == 2 and not random then
 		random = bare(link)
 	end
-	return random, unusable
+	return random, unusable, unique
 end
 
 -- Listings on the newest day of Auctionator's history for the item.

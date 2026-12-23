@@ -139,6 +139,7 @@ local EQUIP_LOC = { [15397] = "INVTYPE_2HWEAPON" }
 
 ITEM_MIN_LEVEL = "Requires Level %d"
 ITEM_RANDOM_ENCHANT = "<Random enchantment>"
+ITEM_UNIQUE, ITEM_UNIQUE_EQUIPPABLE = "Unique", "Unique-Equipped"
 Enum = {}
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 function GetMoney() return gear[3] end
@@ -199,6 +200,7 @@ C_TooltipInfo = { GetHyperlink = function(link)
 	if m.name:find("Goggles") then
 		lines[#lines + 1] = { leftText = "Requires Engineering (100)", leftColor = { r = 1, g = .1, b = .1 } }
 	end
+	if m.unique then lines[#lines + 1] = { leftText = ITEM_UNIQUE_EQUIPPABLE } end
 	if isRandom(m) and not sufOf(link) and not NO_RANDOM_LINE then
 		lines[#lines + 1] = { leftText = ITEM_RANDOM_ENCHANT }
 	end
