@@ -7,7 +7,7 @@
 
 local _, ns = ...
 
-local BANDS = 1000	-- price bands the knapsack keeps a plan for
+local BANDS = 5000	-- price bands the knapsack keeps a plan for
 local GEAR_TRIES = 100	-- 0.1 s waits for Pawn to read your gear
 local OVER_BUDGET = 5	-- out-of-budget items worth mentioning
 local NEAR_MAX = 8	-- near-vendor alternatives worth mentioning
