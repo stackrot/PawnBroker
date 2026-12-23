@@ -348,7 +348,7 @@ C_AuctionHouse = {
 	-- NO_SAMPLE[id]: no link for the item's rows until that clock time.
 	GetItemKeySampleLink = function(key)
 		local at = NO_SAMPLE[key.itemID]
-		if at and now < at then return nil end
+		if at and now < at or not itemLoaded(key.itemID) then return nil end
 		return key.itemSuffix > 0 and vlink(key.itemID, key.itemSuffix) or mockLink(key.itemID)
 	end,
 	MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,

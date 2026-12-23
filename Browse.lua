@@ -83,7 +83,8 @@ local function sampleLink(key)
 end
 
 -- The row's key doesn't say which stats the suffix gives, so each version
--- needs a link. Asking for the key's info has the client load the item.
+-- needs a link, which the client has once it has loaded the item. Asking
+-- for the key's info covers a link that comes later than that.
 local function readLinks(j)
 	local left = {}
 	ns.each(j.missing, function(listing)
@@ -118,9 +119,17 @@ local function read(rows)
 		missing = {}, arrived = GetTime() }
 	job = j
 	ns.each(rows, function(row) pick(j, row) end, function()
-		if job == j then
-			readLinks(j)
+		if job ~= j then
+			return
 		end
+		local ids = {}
+		for id in pairs(j.items) do
+			ids[#ids + 1] = id
+		end
+		ns.loadItems(ids, function()
+			j.arrived = GetTime()
+			readLinks(j)
+		end)
 	end, failed(j))
 end
 

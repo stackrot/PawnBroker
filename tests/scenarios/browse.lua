@@ -180,3 +180,11 @@ assert(#errors == 1 and errors[1]:find("no sample"), #errors)
 C_AuctionHouse.GetItemKeySampleLink = sample
 browseScan() run()
 assert(count(cached()) > 0 and #errors == 1)
+
+-- The links only come once the items have loaded, and the key's info being
+-- there already doesn't load them.
+PawnBrokerDB.suffix, PawnBrokerDB.scans = nil, nil
+C_AuctionHouse.GetItemKeyInfo = function(key) return { itemName = MOCK[key.itemID].name } end
+for i in pairs(MOCK) do LOST[i] = 2 end
+browseScan() run()
+assert(PawnBrokerDB.scans[ME].failed == 0, PawnBrokerDB.scans[ME].failed .. " items without links")
