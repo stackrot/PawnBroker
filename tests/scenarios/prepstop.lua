@@ -25,3 +25,27 @@ C_Item.RequestLoadItemDataByID = request
 pb("scan") run()
 assert(NS.ui.status.text:find("[Ss]uffix scan done"), NS.ui.status.text)
 assert(#errors == 1, errors[#errors])
+
+-- A stopped scan stops reading items, and an error left over from it
+-- doesn't end the scan that replaced it.
+PawnBrokerDB.suffix = nil
+local verdict, reads = NS.verdict, 0
+NS.verdict = function(...)
+	reads = reads + 1
+	return verdict(...)
+end
+pb("scan") pb("stop")
+reads = 0
+run()
+assert(reads == 0, reads .. " items read after the stop")
+PawnBrokerDB.suffix = nil
+local each, fail = NS.each, nil
+NS.each = function(ids, work, done, failed)
+	fail = fail or failed
+	return each(ids, work, done, failed)
+end
+pb("scan") pb("stop")
+pb("scan") fail()
+assert(NS.scanning(), "the old scan's error ended the new one")
+run()
+assert(NS.ui.status.text:find("[Ss]uffix scan done"), NS.ui.status.text)

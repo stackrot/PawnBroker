@@ -478,6 +478,9 @@ function ns.scan()
 	changed()
 	local level, now = UnitLevel("player"), time()
 	local function pick(id)
+		if scan ~= s then
+			return
+		end
 		local want = wanted(id, level, now)
 		if want == nil then
 			s.unloaded = s.unloaded + 1
@@ -489,8 +492,10 @@ function ns.scan()
 	-- An error here would otherwise leave the scan running until /pb stop.
 	local ok, err = pcall(ns.loadItems, ids, function()
 		ns.each(ids, pick, function() begin(s) end, function()
-			scan = nil
-			changed()
+			if scan == s then
+				scan = nil
+				changed()
+			end
 		end)
 	end)
 	if not ok then
