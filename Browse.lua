@@ -1,8 +1,9 @@
 -- Suffix prices from Auctionator's own full scan. The AH lists each version
--- of a random-suffix item as a row of its own with its own lowest price,
--- but Auctionator keeps one price per item. It hands the rows to anything
--- listening once its scan is done, so the versions are read from those
--- without another search.
+-- of a random-suffix item as a row of its own with its own lowest price.
+-- Auctionator hands the rows to anything listening once its scan is done,
+-- so the versions are read from those without another search. Auctionator
+-- 360 also stores a price per version, as "gr:<item ID>:<suffix>", which
+-- isn't read yet. It keeps the last price of a version that has sold out.
 
 local _, ns = ...
 

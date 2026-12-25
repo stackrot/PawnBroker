@@ -75,7 +75,8 @@ The plan's title gives both totals, and a note says when the items cost more up 
 
 ## Random-suffix items
 
-Auctionator keeps one price per item, the cheapest version, so it can't tell "Willow Vest of the Owl" from "Willow Vest of the Monkey".
+The Auctionator price that PawnBroker uses for other gear is the item's cheapest version, so it can't tell "Willow Vest of the Owl" from "Willow Vest of the Monkey".
+Newer Auctionator versions also store a price for each version, but PawnBroker doesn't read those yet.
 When Auctionator finishes a full scan, PawnBroker reads the cheapest listing of each version from it and saves them for your realm and faction.
 Plans then price each version separately, and the window asks for a new scan once the prices are over a day old.
 

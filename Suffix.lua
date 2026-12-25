@@ -1,9 +1,9 @@
--- Random-suffix prices. Auctionator keeps one price per item ID, so "Willow
--- Vest" at 5s may be the Monkey version while the Owl one costs 40s. The
--- cheapest listing of each version is cached here, per realm and faction.
--- Auctionator's own full scan fills the cache (Browse.lua). For prices
--- between those, or versions it missed, /pb scan with the AH open runs one
--- sell search per random-suffix item in your level range, which returns
+-- Random-suffix prices. Auctionator's price for an item ID is its cheapest
+-- version, so "Willow Vest" at 5s may be the Monkey one while the Owl one
+-- costs 40s. The cheapest listing of each version is cached here, per realm
+-- and faction. Auctionator's own full scan fills the cache (Browse.lua). For
+-- prices between those, or versions it missed, /pb scan with the AH open runs
+-- one sell search per random-suffix item in your level range, which returns
 -- every suffix with full links. /pb plans from the cache, and both /pb and
 -- opening the AH ask for a scan when it gets old.
 
