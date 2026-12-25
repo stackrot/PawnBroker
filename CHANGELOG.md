@@ -8,6 +8,7 @@
 - If you show two or more scales in Pawn, a dropdown in the window picks which one to plan with. Each character keeps its own choice.
 - A unique item you already have isn't bought again.
 - If more than a tenth of the items don't load, the window says the plan is incomplete instead of "Plan ready." and leaves your Auctionator shopping list alone.
+- Searching the AH during Auctionator's full scan cuts that scan short. PawnBroker now keeps the suffix prices it had instead of dropping most of them, and its window asks you to scan again.
 
 ## 0.1.2
 

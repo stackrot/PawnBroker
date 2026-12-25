@@ -286,7 +286,7 @@ Auctionator = { Database = { db = DB }, API = { v1 = {
 
 -- Auctionator's message bus, which hands a finished scan's rows on.
 local listeners = {}
-Auctionator.IncrementalScan = { Events = { ScanComplete = "scan_complete" } }
+Auctionator.IncrementalScan = { Events = { ScanStart = "scan_start", ScanComplete = "scan_complete" } }
 Auctionator.EventBus = { Register = function(_, listener, names)
 	for _, name in ipairs(names) do listeners[name] = listener end
 end }
@@ -311,10 +311,11 @@ local function listings(id)
 end
 -- A full Auctionator scan: a row per version of each item with its lowest
 -- price, or one row per item with NO_SUFFIX_KEYS. PLAIN[id]: it has none.
+-- only: the one item ID left in a scan that a search cut short.
 PLAIN = {}
-function browseScan()
+function browseScan(only)
 	local rows = {}
-	for id, m in pairs(MOCK) do
+	for id, m in pairs(only and { [only] = MOCK[only] } or MOCK) do
 		local bySuffix = {}
 		local split = hasVersions(m) and not PLAIN[id] and not NO_SUFFIX_KEYS
 		for _, l in ipairs(split and listings(id) or {}) do
@@ -336,6 +337,22 @@ function browseScan()
 	listeners.scan_complete:ReceiveEvent("scan_complete", rows)
 	return rows
 end
+-- Auctionator starting a full scan, and the AH's results for it or for a
+-- search, as item IDs.
+function startScan()
+	listeners.scan_start:ReceiveEvent("scan_start")
+end
+local browse = {}
+function browseResults(...)
+	browse = {}
+	for i, id in ipairs({ ... }) do
+		browse[i] = { itemKey = { itemID = id, itemLevel = 0, itemSuffix = 0 } }
+	end
+	fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+end
+function moreResults()
+	fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", {})
+end
 local dropped = {}
 -- Like the client, the AH announces a loaded item key, a free throttle and
 -- a dropped message with events, unless NO_AH_EVENTS.
@@ -345,6 +362,7 @@ local function announce(delay, e, ...)
 	C_Timer.After(delay, function() fire(e, unpack(args)) end)
 end
 C_AuctionHouse = {
+	GetBrowseResults = function() return browse end,
 	-- NO_SAMPLE[id]: no link for the item's rows until that clock time.
 	GetItemKeySampleLink = function(key)
 		local at = NO_SAMPLE[key.itemID]

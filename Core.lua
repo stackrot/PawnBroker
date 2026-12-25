@@ -426,34 +426,46 @@ function ns.wearer(scale)
 	end
 end
 
+-- How many items were last seen at each age in days, and the age with the
+-- most of them, the newer one in a tie.
+local function countAges(ages)
+	local counts, busiest = {}, nil
+	for _, age in ipairs(ages) do
+		counts[age] = (counts[age] or 0) + 1
+	end
+	for age, n in pairs(counts) do
+		if not busiest or n > counts[busiest]
+				or (n == counts[busiest] and age < busiest) then
+			busiest = age
+		end
+	end
+	return counts, busiest
+end
+
 -- The age in days of the scan to plan from: Auctionator's last full scan,
 -- or the newest day without one on record. That record covers every realm
 -- and faction and is set as a scan starts, so an alt's scan or one cut
 -- short can point at a day this AH was hardly looked at. When it takes in
 -- under half of what the busiest day saw, the busiest day is used.
 local function scanAge(ages)
-	local counts, freshest = {}, math.huge
-	for _, age in ipairs(ages) do
-		counts[age] = (counts[age] or 0) + 1
+	local counts, busiest = countAges(ages)
+	local freshest = math.huge
+	for age in pairs(counts) do
 		freshest = math.min(freshest, age)
 	end
 	local recorded = math.max(fullScanAge() or freshest, freshest)
-	local seen, busiest = 0, freshest
+	local seen = 0
 	for age, n in pairs(counts) do
 		if age <= recorded then
 			seen = seen + n
-		end
-		if n > counts[busiest]
-				or (n == counts[busiest] and age < busiest) then
-			busiest = age
 		end
 	end
 	return seen < counts[busiest] / 2 and busiest or recorded
 end
 
--- Items the class can wear seen in or since that scan, and its age.
-function ns.freshItems(db, scale)
-	local wears = ns.wearer(scale)
+-- The IDs in Auctionator's price table that wears accepts, and how many
+-- days ago each was last seen.
+local function seenItems(db, wears)
 	local ids, ages = {}, {}
 	for key in pairs(db) do
 		local id = tonumber(key)
@@ -464,6 +476,20 @@ function ns.freshItems(db, scale)
 			ages[#ages + 1] = age
 		end
 	end
+	return ids, ages
+end
+
+-- Whether a scan that listed this many items wears accepts covered the AH,
+-- by the same half of the busiest day.
+function ns.wholeScan(listed, wears)
+	local _, ages = seenItems(ns.auctionator(), wears)
+	local counts, busiest = countAges(ages)
+	return not busiest or listed >= counts[busiest] / 2
+end
+
+-- Items the class can wear seen in or since that scan, and its age.
+function ns.freshItems(db, scale)
+	local ids, ages = seenItems(db, ns.wearer(scale))
 	if #ids == 0 then
 		return {}, nil
 	end
