@@ -191,7 +191,7 @@ local function render(plan)
 		fill(row(n), ...)
 	end
 	if #plan.chosen == 0 then
-		add(fillTitle, ns.NOTHING, GREY)
+		add(fillTitle, plan.nothing, GREY)
 	else
 		add(fillTitle, ns.buyLine(plan, ns.coins), GOLD)
 	end
@@ -463,7 +463,8 @@ function methods:ShowPlan(plan)
 	self.header:SetText(plan.header)
 	render(plan)
 	self.notes:SetText(table.concat(plan.notes, "\n"))
-	self:SetStatus(self.note or "Plan ready.")
+	self:SetStatus(self.note or plan.incomplete and "Plan incomplete."
+		or "Plan ready.")
 	self.note = nil
 	self:Refresh()
 end

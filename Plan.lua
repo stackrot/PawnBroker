@@ -12,9 +12,11 @@ local GEAR_TRIES = 100	-- 0.1 s waits for Pawn to read your gear
 local OVER_BUDGET = 5	-- out-of-budget items worth mentioning
 local NEAR_MAX = 8	-- near-vendor alternatives worth mentioning
 local REUSE = 120	-- seconds a run's scored items serve a quick re-plan
+local UNREAD_MAX = 0.1	-- share of the items that can fail to load
 
 -- The plan's title when it buys nothing, in the window and the report.
 ns.NOTHING = "Nothing in the scan beats your gear within budget."
+local NOTHING_LOADED = "Nothing that loaded beats your gear within budget."
 
 local busy = false
 local queued	-- the latest plan asked for while busy
@@ -305,13 +307,23 @@ local function bagLine(base)
 	end
 end
 
-local function skippedLine(skipped)
-	local parts = {}
-	if skipped.unusable then
-		parts[#parts + 1] = skipped.unusable .. " you can't use yet"
+-- What to say when too much of the AH didn't load to trust the plan, or
+-- nil when enough did.
+local function incompleteLine(ctx)
+	local unread = ctx.skipped.unread or 0
+	if unread > #ctx.ids * UNREAD_MAX then
+		return string.format("Plan incomplete: %d of %d items didn't load. Press Plan to try again.",
+			unread, #ctx.ids)
 	end
-	local unread = skipped.unread
-	if unread then
+end
+
+local function skippedLine(ctx)
+	local parts = {}
+	if ctx.skipped.unusable then
+		parts[#parts + 1] = ctx.skipped.unusable .. " you can't use yet"
+	end
+	local unread = ctx.skipped.unread
+	if unread and not incompleteLine(ctx) then
 		parts[#parts + 1] = unread .. " that didn't load (plan again)"
 	end
 	if #parts > 0 then
@@ -360,7 +372,7 @@ end
 local function plainLines(r)
 	local out = { r.header }
 	if #r.chosen == 0 then
-		out[#out + 1] = ns.NOTHING
+		out[#out + 1] = r.nothing
 	else
 		out[#out + 1] = ns.buyLine(r, ns.money) .. ":"
 	end
@@ -388,7 +400,9 @@ end
 
 local function report(ctx, groups, options)
 	local r = { header = header(ctx), chosen = {}, nearLimit = ctx.near,
-		byNet = ctx.net, notes = {}, total = 0, net = 0, gain = 0 }
+		byNet = ctx.net, incomplete = incompleteLine(ctx), notes = {},
+		total = 0, net = 0, gain = 0 }
+	r.nothing = r.incomplete and NOTHING_LOADED or ns.NOTHING
 	local taken = {}
 	for _, option in ipairs(options) do
 		r.gain = r.gain + option.gain
@@ -406,11 +420,14 @@ local function report(ctx, groups, options)
 		note(string.format("That plan needs %s up front; you carry %s.",
 			ns.money(r.total), ns.money(GetMoney())))
 	end
+	note(r.incomplete)
 	note(unreadLine(ctx.base))
 	note(bagLine(ctx.base))
 	note(suffixLine(ctx))
-	note(skippedLine(ctx.skipped))
-	if #r.chosen > 0 then
+	note(skippedLine(ctx))
+	if r.incomplete then
+		note('Auctionator shopping list "' .. ns.ADDON .. '" left as it was.')
+	elseif #r.chosen > 0 then
 		shoppingList(r.chosen)
 		note('Auctionator shopping list "' .. ns.ADDON .. '" updated.')
 	end
@@ -589,7 +606,8 @@ local function run(opts, quick)
 			return
 		end
 		scoreAll(ctx, function()
-			last = { ctx = ctx, inputs = key, at = GetTime() }
+			last = not incompleteLine(ctx)
+				and { ctx = ctx, inputs = key, at = GetTime() } or nil
 			if queued then
 				busy = false
 				return run(queued, true)

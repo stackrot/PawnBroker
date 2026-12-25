@@ -7,10 +7,11 @@
 - Plans can buy both rings, both trinkets, or a one-hander and an off hand together. That includes a pair that only beats your two-hander when you use both.
 - If you show two or more scales in Pawn, a dropdown in the window picks which one to plan with. Each character keeps its own choice.
 - A unique item you already have isn't bought again.
+- If more than a tenth of the items don't load, the window says the plan is incomplete instead of "Plan ready." and leaves your Auctionator shopping list alone.
 
 ## 0.1.2
 
-- Plans and suffix scans now wait for the game to load the items they need, and ask again for any it drops. Before, a plan could start with most of the AH missing and say hundreds of items "didn't load", and planning again didn't help.
+- Plans and suffix scans now wait for the game to load the items they need, and ask again for any it drops. Before, a plan could start with most of the AH missing and planning again didn't help. If the game sends nothing for 3 seconds, the plan carries on without the rest and says how many items didn't load.
 - A full scan on another character's AH, or one you cut short by closing the AH, no longer leaves a plan with only a few items to choose from.
 - A budget with a space in it, like `1g 50s`, now counts in full. It used to plan with just the 50s. An amount missing its unit, like `1g50`, now shows the budget help instead of planning with 1g.
 - An item, or a set of items, that costs almost exactly your budget is no longer left out of the plan.
