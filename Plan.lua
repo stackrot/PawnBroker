@@ -441,9 +441,10 @@ local function report(ctx, groups, options)
 	note(skippedLine(ctx))
 	if r.incomplete then
 		note('Auctionator shopping list "' .. ns.ADDON .. '" left as it was.')
-	elseif #r.chosen > 0 then
+	else
 		shoppingList(r.chosen)
-		note('Auctionator shopping list "' .. ns.ADDON .. '" updated.')
+		note('Auctionator shopping list "' .. ns.ADDON .. '" '
+			.. (#r.chosen > 0 and "updated." or "emptied."))
 	end
 	ns.db().report = { time = date("%Y-%m-%d %H:%M"),
 		lines = plainLines(r) }

@@ -49,7 +49,7 @@ The window lists:
 
 Each row shows the item's AH price, its net cost, the Pawn gain over what you're wearing, the level it needs and how many are listed.
 Hover a row for the item's tooltip, click it to search the AH, or shift-click to link it in chat.
-Each plan also fills the Auctionator shopping list "PawnBroker" with the items to buy.
+Each plan also fills the Auctionator shopping list "PawnBroker" with the items to buy, and empties it when there's nothing to buy.
 
 The budget is the gold you carry unless you type one in, such as `1g50s`, or `all` for no limit.
 The Levels above box adds items you can't wear yet, so you can plan a few levels ahead.
@@ -101,7 +101,7 @@ It doesn't hook or replace any Blizzard code, secure frames or key bindings, and
 It writes to two places:
 
 - `PawnBrokerDB`, its saved variables: the window settings, the last plan, each character's last suffix scan and Pawn scale, and the suffix price cache, which drops entries after 7 days
-- the Auctionator shopping list named "PawnBroker", which each plan replaces
+- the Auctionator shopping list named "PawnBroker", which each plan replaces unless too many items didn't load
 
 Scan suffixes only runs when you start it.
 It sends one AH search at a time and waits for the AH's throttle between them.

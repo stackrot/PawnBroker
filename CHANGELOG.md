@@ -10,6 +10,7 @@
 - If more than a tenth of the items don't load, the window says the plan is incomplete instead of "Plan ready." and leaves your Auctionator shopping list alone.
 - Searching the AH during Auctionator's full scan cuts that scan short. PawnBroker now keeps the suffix prices it had instead of dropping most of them, and its window asks you to scan again.
 - Plans follow Pawn's "Don't show upgrades for 1H items" and "2H items" boxes.
+- A plan that buys nothing empties the Auctionator shopping list. It used to leave the last plan's items there.
 
 ## 0.1.2
 
