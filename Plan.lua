@@ -26,6 +26,20 @@ local function count(ctx, why)
 	ctx.skipped[why] = (ctx.skipped[why] or 0) + 1
 end
 
+-- Whether Pawn shows this scale's upgrades for one-handed (set 1) or
+-- two-handed (set 2) items, which is a box in its scale window.
+local function showsWeapons(scale, set)
+	return type(PawnGetShowUpgradesForWeapons) ~= "function"
+		or PawnGetShowUpgradesForWeapons(scale, set) ~= false
+end
+
+local function hidden(ctx, loc)
+	if ns.GROUPS[loc] ~= "Weapon" then
+		return false
+	end
+	return not ctx.shows[loc == "INVTYPE_2HWEAPON" and 2 or 1]
+end
+
 -- Pawn's score for link, how much it adds to what you own and the value of
 -- what it replaces. The last two are nil when it only helps as half of a
 -- pair, and all three when it can't help at all. That's most items, so
@@ -39,7 +53,7 @@ local function upgrade(ctx, link, loc)
 		end
 		return nil
 	end
-	if not PawnIsArmorBestTypeForPlayer(item) then
+	if hidden(ctx, loc) or not PawnIsArmorBestTypeForPlayer(item) then
 		return nil
 	end
 	local value = ns.score(item, ctx.scale)
@@ -494,6 +508,7 @@ local function prepare(opts)
 		ids = ids, age = age, level = level,
 		maxLevel = level + opts.ahead, budget = opts.budget,
 		near = opts.near, net = opts.net,
+		shows = { showsWeapons(scale, 1), showsWeapons(scale, 2) },
 		groups = {}, skipped = {}, unscanned = 0,
 	}
 end
@@ -538,6 +553,9 @@ local function inputs(opts)
 	local scale = ns.pickScale()
 	local parts = { UnitLevel("player"), opts.ahead, scale or "",
 		ns.suffixStamp(), ns.lastFullScan() }
+	for set = 1, 2 do
+		parts[#parts + 1] = tostring(scale and showsWeapons(scale, set))
+	end
 	local values = scale and PawnCommon.Scales[scale].Values or {}
 	for stat, value in pairs(values) do
 		parts[#parts + 1] = stat .. "=" .. tostring(value)

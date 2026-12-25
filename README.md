@@ -86,6 +86,7 @@ You also need it if you've turned on Auctionator's replicate scan, which doesn't
 ## How it plans
 
 PawnBroker only considers items your class can wear, at or below your level (or as many levels above it as you asked for), whose tooltips have no red text such as a profession requirement.
+If you've ticked "Don't show upgrades for 1H items" or "2H items" for the scale in Pawn, it leaves those out too.
 It compares each item with the best you have for that slot, worn or in your bags, and ignores gains under 0.5%, as Pawn does.
 A ring or trinket goes up against the weaker of your best two, and a two-hander against your main hand and off hand together.
 
