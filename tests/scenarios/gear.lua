@@ -26,3 +26,17 @@ assert(clock() - start < 1.5, "plan took " .. (clock() - start) .. "s")
 assert(not NS.ui.notes.text:find("didn't load"), NS.ui.notes.text)
 assert(not NS.ui.notes.text:find("couldn't read"), NS.ui.notes.text)
 LOADING = {}
+
+-- Nor does the plan call its slot empty: worn use-effect trinkets have no
+-- stats either.
+STATLESS[11], STATLESS[12] = true, true
+UNREADABLE[11] = 0
+for _, m in pairs(MOCK) do
+	if m.loc == "INVTYPE_FINGER" then
+		m.stats, m.lvl = { STAMINA = 1 }, 1
+	end
+end
+NO_RANDOM_LINE = true
+pb("all") run()
+local lines = table.concat(PawnBrokerDB.report.lines, "\n")
+assert(lines:find("Finger: [^\n]+%(nothing to beat%)"), lines)

@@ -110,6 +110,7 @@ It sends one AH search at a time and waits for the AH's throttle between them.
 
 - It can't see your bank or mail, so collect what you've bought before planning again.
 - It doesn't buy two of the same item, even for two ring slots, or a version of a random-suffix item that you're selling yourself.
+- Pawn only scores stats, so a trinket or other item with just a use or equip effect counts as nothing, and a plan can replace the one you wear.
 - It doesn't check weapon skills, beyond what turns tooltip text red.
 - Prices are only as fresh as your last Auctionator scan.
 

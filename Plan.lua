@@ -272,10 +272,11 @@ local function nearVendor(ctx, taken)
 	return near
 end
 
--- "+454%" against what the slot holds, or "empty slot".
+-- "+454%" against what the slot holds. Pawn scores an item with only a use
+-- or equip effect 0, so a slot that scores 0 isn't always empty.
 function ns.percent(o)
 	if o.beat <= 0 then
-		return "empty slot"
+		return "nothing to beat"
 	end
 	return string.format("+%d%%", math.floor(o.gain / o.beat * 100 + 0.5))
 end
